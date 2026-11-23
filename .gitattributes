@@ -1,0 +1,2 @@
+# LF so the shebang on server.js works when npm publish runs from Windows.
+*.js text eol=lf

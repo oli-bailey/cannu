@@ -1,0 +1,104 @@
+<img src="logo.svg" alt="Cannu's logo, a C made of pixels" width="96">
+
+# Cannu
+
+Run Claude Code agents in parallel on any git repo, each with its own running
+copy of your app, from one board in your browser.
+
+![Cannu dashboard](docs/images/dashboard.jpg)
+
+- **Every task runs its own app.** Each task gets its own branch, worktree,
+  port, data folder and Claude Code session. Preview the copies side by side.
+- **Works around your plan limits.** Rings show your 5-hour and weekly usage.
+  At the limit Cannu holds agents and resumes them after the reset. Tasks can
+  be scheduled to start just before a reset so leftover quota isn't wasted.
+- **Check, then merge locally.** Check and merge runs your repo's check against
+  a fresh copy of the branch's app, then merges into main. It never pushes.
+- **A written trail in your repo.** Every message you send is saved word for
+  word in the task's `prompts.md`, next to the agent's `log.md` and
+  `decisions.md`.
+- **Nothing to install.** Node built-ins only, no build step. Runs on your
+  laptop or in Docker on a server, and works from your phone.
+
+## Quick start
+
+You need Node 24 or later, git, and Claude Code logged in.
+
+```
+npm install -g cannu
+cannu                 # then open http://localhost:4000
+```
+
+Or from a clone, `node server.js`.
+
+Click **Add your first repo**, then **+ New task**. Cannu guesses how to set up
+and run your app from its lockfile, `package.json` and `mise.toml`, and you can
+change any of it in the UI.
+
+> [!WARNING]
+> Cannu has no login and starts agents that run commands. It listens on
+> `127.0.0.1` only. To reach it from another device, use a private network
+> such as Tailscale, or a reverse proxy with auth. Never listen on `0.0.0.0` on
+> a network you don't control.
+
+### In Docker on a server
+
+Log in to Claude Code on the host first; the container uses that login.
+
+```
+curl -O https://raw.githubusercontent.com/oli-bailey/cannu/main/compose.yml
+docker compose up -d        # then open http://localhost:4000
+```
+
+Keep Cannu's repos in their own clones, not in folders a live container
+builds from: agents commit to them and Cannu merges into their
+main. More in [Running on a server](docs/server.md).
+
+## How a task works
+
+1. **Start.** Cannu creates a branch and worktree, copies in local files
+   (`.env`, a database), runs setup, starts the app on its own port, seeds it,
+   and starts the agent on your prompt.
+2. **Work.** Chat with the agent from its card, or open the real session in a
+   terminal. Anything the agent was refused shows on the card with
+   **Allow once** and **Always allow**.
+3. **Ship.** Check and merge runs the check against a fresh copy of the app and
+   merges into main. On a failed check or a conflict, Cannu drafts a message
+   asking the agent to fix it, for you to send.
+
+Agents can do anything in their own branch and folder. Cannu's rules stop them
+touching what's shared: no pushing, no switching branches, no git outside
+their folder. A hook checks every action. These rules catch mistakes, not a
+determined agent, so use an OS sandbox if you need a real wall.
+
+## Configure a repo
+
+Almost everything about how Cannu works on a repo can be changed in the UI:
+the **Add repo** popup for the main branch, setup, app and check commands, and
+**Agent defaults** for the model, system prompt and permissions. Only the
+notes folder (`notes`) is set by editing `cannu.json`. Saving writes `cannu.json` to the
+repo's root and commits it on main, so the settings travel with the repo.
+Every key is optional, and only what differs from the defaults is saved:
+
+```json
+{
+  "copy": [".env", "data/app.db"],
+  "setup": ["npm ci"],
+  "app": "npm run dev",
+  "seed": ["npm run seed"],
+  "check": "npm test"
+}
+```
+
+The app must listen on `$PORT`. Commands also get `$DATA_DIR`, `$APP_URL` and
+`$FEATURE_SLUG`.
+`cannu.example.json` sets every key.
+
+## The name
+
+Cannu is named after Can Nü (蠶女), the silkworm girl of Chinese myth. Each
+agent spins its own thread, and Cannu weaves them together.
+
+## Licence
+
+[Apache-2.0](LICENSE)

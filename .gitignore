@@ -1,0 +1,7 @@
+config.json
+local/
+state/
+data/
+.env
+*.bak
+notes/

@@ -1,0 +1,15 @@
+{
+  "name": "cannu",
+  "version": "0.1.0",
+  "description": "Run Claude Code agents in parallel, one per task, on any git repo, and see them all on one board.",
+  "type": "module",
+  "bin": { "cannu": "server.js" },
+  "engines": { "node": ">=24" },
+  "files": [
+    "server.js", "repo.js", "lib.js", "hook.js", "launch.js",
+    "index.html", "logo.svg", "logo-metal.png", "vendor/",
+    "config.example.json", "cannu.example.json", "hermes/"
+  ],
+  "repository": { "type": "git", "url": "git+https://github.com/oli-bailey/cannu.git" },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,29 @@
+# Cannu on a Linux server. Log in to Claude Code on the host first; the
+# container uses that login. Then `docker compose up -d` and open
+# http://localhost:4000. In a clone with no published image, add --build.
+services:
+  cannu:
+    image: ghcr.io/oli-bailey/cannu:latest
+    build: .
+    container_name: cannu
+    restart: unless-stopped
+    # Your user ID (`id -u`:`id -g`), so files Cannu writes in your home are yours.
+    user: "1000:1000"
+    # Host networking so each task's app port (8100 and up) is reachable for
+    # Preview, and Cannu's 127.0.0.1-only default still applies.
+    network_mode: host
+    environment:
+      # Your home, at the same path inside: ~/.claude (the login), ~/.cannu
+      # (Cannu's config and state) and your repos are all in it.
+      HOME: ${HOME}
+      # Addresses to listen on, comma separated. Keep 127.0.0.1: agents reach
+      # Cannu there. Example: "127.0.0.1,100.64.0.1" (plus a Tailscale IP).
+      CANNU_BIND_ADDRESS: ${CANNU_BIND_ADDRESS:-127.0.0.1,::1}
+      # Open session hands back a command for a host terminal. Cannu's code is
+      # only inside the container, so the command runs there.
+      CANNU_LAUNCH_PREFIX: "docker exec -it cannu env "
+    volumes:
+      # Same path inside and outside the container. Git worktrees store
+      # absolute paths, and Claude Code names transcript folders after the
+      # working directory, so the paths must match.
+      - ${HOME}:${HOME}
