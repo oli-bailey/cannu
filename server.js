@@ -8,7 +8,8 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
-import { META, CONFIG, LOCAL, all, repos, repoEntry, watchUsage, planUsage } from "./lib.js";
+import { META, CONFIG, LOCAL, all, repos, repoEntry, watchUsage, planUsage, previewSettings, crossSite } from "./lib.js";
+import { INSTANCE, ping, subdomainOf, subdomain, subdomainUpgrade, listenAddress } from "./previews.js";
 watchUsage();
 
 const PORT = all.port || 4000;
@@ -185,11 +186,39 @@ async function removeRepo(name) {
   repos.splice(repos.indexOf(r), 1);
   return { ok: true, msg: `Removed ${name} from Cannu. Nothing on disk was deleted.` };
 }
+// The Previews popup: how a browser reaches a task's app. Saved under
+// "preview" in config.json. A change to the mode changes what apps and agents
+// are given (lib.js previewEnv), so each repo.js restarts to rewrite its
+// agents' settings; running apps get it when next started.
+function savePreview(b) {
+  const raw = readJson(CONFIG) || {};
+  const before = JSON.stringify(previewSettings());
+  const mode = ["auto", "port", "address", "subdomain"].includes(b.mode) ? b.mode : "auto";
+  const port = Number(b.port) || 0;
+  if (port && (port < 1024 || port > 65535 || port === PORT || repos.some((r) => r.port === port))) return { ok: false, msg: `Port ${port} is taken or out of range. Pick another, or leave it empty for ${PORT + 50}.` };
+  const domain = String(b.domain || "").trim().toLowerCase().replace(/^\*?\.|\.$/g, "").replace(/^https?:\/\//, "");
+  if (mode === "subdomain" && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return { ok: false, msg: "Subdomains need a domain, such as cannu.example.com." };
+  const address = String(b.address || "").trim().replace(/\/+$/, "");
+  if (address && !/^https?:\/\/[^/]+$/.test(address)) return { ok: false, msg: "The preview address is a scheme and host, such as https://cannu-preview.example.com, with no path." };
+  raw.preview = Object.fromEntries(Object.entries({ mode, address, domain, port }).filter(([k, v]) => v && !(k === "mode" && v === "auto")));
+  if (!Object.keys(raw.preview).length) delete raw.preview;
+  fs.writeFileSync(CONFIG, JSON.stringify(raw, null, 2) + "\n");
+  listenAddress(hosts);
+  const after = previewSettings();
+  if (JSON.stringify({ ...JSON.parse(before), address: 0, domain: 0 }) !== JSON.stringify({ ...after, address: 0, domain: 0 })) for (const k of kids.values()) k.proc.kill();
+  return { ok: true, ...previewInfo() };
+}
+const previewInfo = () => ({ ...previewSettings(), instance: INSTANCE, cannuPort: PORT });
 const readBody = (req) => new Promise((res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { res(JSON.parse(b || "{}")); } catch { res({}); } }); });
 const json = (res, obj) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
 const handler = async (req, res) => {
   const url = new URL(req.url, "http://x");
+  // Answered on any host, so the Previews popup can test a proxy before saving.
+  if (url.pathname === "/__cannu/ping") return ping(res, "cannu");
+  const sub = subdomainOf(req);
+  if (sub) return subdomain(req, res, sub);
+  if (crossSite(req)) { res.writeHead(403, { "content-type": "application/json" }); return res.end(JSON.stringify({ msg: "Cross-site request refused." })); }
   if (url.pathname === "/" || url.pathname === "/index.html") {
     // no-cache: a browser kept showing an old page after an update.
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" });
@@ -215,6 +244,8 @@ const handler = async (req, res) => {
   }
   // Claude plan usage for the rings: one account for every repo, so served here.
   if (url.pathname === "/api/usage") return json(res, planUsage());
+  if (url.pathname === "/api/preview" && req.method === "POST") return json(res, savePreview(await readBody(req)));
+  if (url.pathname === "/api/preview") return json(res, previewInfo());
   if (url.pathname === "/api/repos/browse" && req.method === "POST") return json(res, { dir: browseDir() });
   if (url.pathname === "/api/repos/found") return json(res, found());
   if (url.pathname === "/api/repos/inspect") return json(res, inspect(url.searchParams.get("dir")));
@@ -240,5 +271,9 @@ const handler = async (req, res) => {
 // localhost too: browsers try "localhost" as ::1 first, and on Windows a
 // refused ::1 cost every new connection about 200ms before falling back.
 const hosts = process.env.CANNU_BIND_ADDRESS ? process.env.CANNU_BIND_ADDRESS.split(",").map((s) => s.trim()) : all.host ? [all.host].flat() : ["127.0.0.1", "::1"];
-for (const h of hosts) http.createServer(handler).on("error", (e) => console.log(`Couldn't listen on ${h}: ${e.code}`)).listen(PORT, h);
+for (const h of hosts) http.createServer(handler)
+  .on("upgrade", (req, socket, head) => { const sub = subdomainOf(req); sub ? subdomainUpgrade(req, socket, head, sub).catch(() => socket.destroy()) : socket.destroy(); })
+  .on("error", (e) => console.log(`Couldn't listen on ${h}: ${e.code}`)).listen(PORT, h);
+// Previews by address get a listener of their own, on the same addresses.
+listenAddress(hosts);
 console.log(`Cannu on http://localhost:${PORT} for ${repos.map((r) => r.name).join(", ")}`);

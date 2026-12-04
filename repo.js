@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import { spawn, execFile, execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { CLAUDE_SETTINGS, META, APP, WORKTREES, STATE, FEATURES_DIR, REPO_FILE, MAIN, NOTES, COMMIT_NOTES, notesDir, repo, repoRaw, BUILT_IN, MODELS, defaults, fill, MD_KEYS, config, loadFeatures, saveRuntime, featureMd, readState, writeState, stamp, claudeBaseArgs, liveStatus, killTree, AUTO, resumeText, FEEDBACK, ATTACH, forget, watchUsage, fullLimit, refreshUsage, planUsage, callKey, ruleFor, RULES, snapshot, endTurn, parseDiff } from "./lib.js";
+import { CLAUDE_SETTINGS, META, APP, WORKTREES, STATE, FEATURES_DIR, REPO_FILE, MAIN, NOTES, COMMIT_NOTES, notesDir, repo, repoRaw, BUILT_IN, MODELS, defaults, fill, MD_KEYS, config, loadFeatures, saveRuntime, featureMd, readState, writeState, stamp, claudeBaseArgs, liveStatus, killTree, AUTO, resumeText, FEEDBACK, ATTACH, forget, watchUsage, fullLimit, refreshUsage, planUsage, callKey, ruleFor, RULES, snapshot, endTurn, parseDiff, previewEnv, crossSite } from "./lib.js";
 watchUsage();
 
 const WIN = process.platform === "win32";
@@ -57,8 +57,10 @@ function run(cmd, args, opts = {}) {
 }
 // A command from cannu.json, through the shell, in a feature's folder.
 const sh = (cwd, cmd, extra = {}) => run(cmd, [], { cwd, shell: true, ...extra });
-// What the repo's commands get: their own port and data folder.
-const appEnv = (f, port = f.port) => ({ ...process.env, FEATURE_SLUG: f.slug, FEATURE_TITLE: f.title, PORT: String(port), DATA_DIR: path.join(f.dir, "data"), APP_URL: `http://localhost:${port}` });
+// What the repo's commands get: their own port and data folder, and on the
+// task's own port how previews reach it (HOST, BASE_PATH). A check's fresh
+// copy is on another port, which no preview points at.
+const appEnv = (f, port = f.port) => ({ ...process.env, FEATURE_SLUG: f.slug, FEATURE_TITLE: f.title, PORT: String(port), DATA_DIR: path.join(f.dir, "data"), APP_URL: `http://localhost:${port}`, ...(port === f.port ? previewEnv(f) : {}) });
 
 function portUp(port) {
   return new Promise((resolve) => {
@@ -261,7 +263,7 @@ function writeSettings(f) {
   fs.writeFileSync(path.join(f.dir, ".claude", "settings.local.json"), JSON.stringify({
     env: {
       ...defaults().env, // the user's extra variables; the ones below win, the dashboard relies on them
-      FEATURE_SLUG: f.slug, PORT: String(f.port), DATA_DIR: path.join(f.dir, "data"), APP_URL: `http://localhost:${f.port}`, CANNU_URL: `http://127.0.0.1:${config.port}`,
+      FEATURE_SLUG: f.slug, PORT: String(f.port), DATA_DIR: path.join(f.dir, "data"), APP_URL: `http://localhost:${f.port}`, ...previewEnv(f), CANNU_URL: `http://127.0.0.1:${config.port}`,
       // So hook.js and launch.js, run by the agent, know which repo they belong to.
       CANNU_REPO: config.name, ...(process.env.CANNU_CONFIG ? { CANNU_CONFIG: process.env.CANNU_CONFIG } : {}),
       // This machine has no git identity, so agents commit as the repo's author.
@@ -633,9 +635,12 @@ async function startApp(f) {
   const cmd = repo().app;
   if (!cmd) return { ok: false, msg: "This repo has no app to run (no \"app\" in cannu.json)." };
   if (await portUp(f.port)) return { ok: true, msg: "Already running." };
+  // Without its folder the spawn fails with an error event, which took repo.js down.
+  if (!f.dir || !fs.existsSync(f.dir)) return { ok: false, msg: `This task has no folder to run its app in${f.setup?.startsWith?.("failed") ? `: its setup failed (${f.setup.slice(8, 200).trim()})` : ""}.` };
   const log = fs.openSync(appLog(f), "a");
   fs.writeSync(log, `\n--- ${stamp()} started from the dashboard: ${cmd} ---\n`);
   const p = spawn(cmd, [], { cwd: f.dir, shell: true, env: appEnv(f), detached: true, windowsHide: true, stdio: ["ignore", log, log] });
+  p.on("error", () => {});
   p.unref();
   fs.closeSync(log);
   writeState(f.slug, { appPid: p.pid });
@@ -645,6 +650,8 @@ async function startApp(f) {
 async function stopApp(f) {
   const pid = readState(f.slug).appPid;
   if (pid) { killTree(pid); writeState(f.slug, { appPid: null }); }
+  // It takes a moment to exit, and asking straight away said it hadn't.
+  for (let i = 0; pid && i < 20 && (await portUp(f.port)); i++) await new Promise((r) => setTimeout(r, 100));
   if (!(await portUp(f.port))) return { ok: true, msg: pid ? "Stopped." : "It wasn't running." };
   const other = listenerPid(f.port);
   if (other) { killTree(other); return { ok: true, msg: "Stopped." }; }
@@ -1154,6 +1161,9 @@ const send = (res, code, obj) => { res.writeHead(code, { "content-type": "applic
 
 const server = http.createServer(async (req, res) => {
   try {
+    // Only server.js and agents should get here, but any page in a browser on
+    // this machine can post to localhost.
+    if (crossSite(req)) return send(res, 403, { msg: "Cross-site request refused." });
     const url = new URL(req.url, "http://x");
     if (req.method === "GET" && url.pathname === "/api/features") return send(res, 200, await overview());
     // A short list for scripts and other agents (Hermes): what each feature

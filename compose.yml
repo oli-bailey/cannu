@@ -18,6 +18,7 @@ services:
       HOME: ${HOME}
       # Addresses to listen on, comma separated. Keep 127.0.0.1: agents reach
       # Cannu there. Example: "127.0.0.1,100.64.0.1" (plus a Tailscale IP).
+      # Previews by address listen on the same addresses, on Cannu's port + 50.
       CANNU_BIND_ADDRESS: ${CANNU_BIND_ADDRESS:-127.0.0.1,::1}
       # Open session hands back a command for a host terminal. Cannu's code is
       # only inside the container, so the command runs there.

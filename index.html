@@ -398,6 +398,15 @@
   /* A popup's message: above the buttons, not in their row. */
   .dmsg { padding:0 20px 12px; } .dmsg:empty { display:none; } .dmsg > :first-child { margin-top:0; }
   .field { display:grid; gap:5px; } .field > label { font-weight:600; font-size:13px; }
+  /* The Previews popup: one row per mode, the picked one outlined. */
+  .pvmodes { display:grid; gap:6px; }
+  .pvmodes label { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; cursor:pointer; }
+  .pvmodes label:has(input:checked) { border-color:var(--fg); }
+  .pvmodes input { grid-row:span 2; align-self:start; width:15px; height:15px; margin:2px 0 0; }
+  .pvmodes b { font-weight:600; font-size:13.5px; } .pvmodes .hint { margin:0; }
+  .pvtest { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pvtest .ok { color:var(--idle); } .pvtest .bad { color:var(--bad); }
+  #previewDlg pre { white-space:pre-wrap; font-size:12px; margin:6px 0 0; padding:8px 10px; background:var(--bg); border-radius:7px; }
   .field .row { gap:8px; }
   select { font:inherit; font-size:13px; padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
   .reset { font-size:12px; color:var(--mute); background:none; border:0; padding:0; text-decoration:underline; }
@@ -1000,6 +1009,22 @@
     </div>
     <div class="dmsg" id="repoMsg"></div>
     <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="repoAdd">Add repo</button></footer>
+  </div>
+</dialog>
+
+<dialog class="modal" id="previewDlg">
+  <div class="panel">
+    <header><h2>Previews</h2><div class="hint" id="pvWhy"></div></header>
+    <div class="body">
+      <div class="pvmodes" id="pvModes"></div>
+      <div class="field" id="pvAddressF"><label for="pvAddress">Preview address</label><input type="text" id="pvAddress"><div class="hint" id="pvAddressHint"></div></div>
+      <div class="field" id="pvPortF"><label for="pvPort">Preview port</label><input type="text" id="pvPort" inputmode="numeric"><div class="hint">Where Cannu serves the preview address, on the same network addresses as itself.</div></div>
+      <div class="field" id="pvDomainF"><label for="pvDomain">Domain</label><input type="text" id="pvDomain" placeholder="cannu.example.com"><div class="hint" id="pvDomainHint"></div></div>
+      <details id="pvExample"><summary class="hint">Example proxy config</summary><div id="pvExampleBody"></div></details>
+      <div class="pvtest"><button id="pvTest">Test</button><span class="hint" id="pvTestMsg"></span></div>
+    </div>
+    <div class="dmsg" id="pvMsg"></div>
+    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave">Save</button></footer>
   </div>
 </dialog>
 
@@ -2967,17 +2992,18 @@ async function onClick(e) {
   if (act === "reopen") { s.reopen = !s.reopen; return render(all); }
   if (act === "bell" && b.getAttribute("aria-disabled")) return; // greyed out: no agent to hear from
   if (act === "bell") return toggleBell(slug);
-  if (act === "app") { window.open(appUrl(port(slug)), "_blank"); return; }
+  if (act === "app") { const u = previewUrl(slug); if (!u) return openPreviews(true); window.open(u, "_blank"); return; }
   if (act === "appstop") { const r = await api(`${base}/appstop`, {}); return say(r.msg, r.ok ? "" : "bad"); }
   // Greyed out, but it still says why when clicked (a disabled button can't).
   if (act === "nopreview") return say(`No preview: this repo's cannu.json has no "app", the command that runs a copy of it on $PORT. Add one to ${REPO.name || "the repo"}'s cannu.json and Preview appears.`);
   if (act === "appstart") {
+    if (!previewUrl(slug)) return openPreviews(true);
     // Open the tab now (a tab opened after waiting gets blocked as a popup), then point it at the app once it's up.
     const w = window.open("", "_blank");
     w?.document.write("<p style='font:14px system-ui;padding:20px'>Starting the app…</p>");
     say("Starting the app…");
     const r = await api(`${base}/appstart`, {});
-    if (r.ok) { if (w) w.location = appUrl(port(slug)); return say(""); }
+    if (r.ok) { if (w) w.location = previewUrl(slug); return say(""); }
     w?.close(); return say(r.msg, "bad");
   }
   if (act === "open") {
@@ -3639,6 +3665,95 @@ $("#defaultsSave").onclick = async () => {
   setTimeout(() => closeModal($("#defaultsDlg")), 700);
 };
 
+// ---------- previews ----------
+// Where Preview sends you (previews.js has the server side). Automatic goes
+// straight to the task's port when this page's address shows a port (a laptop,
+// a Tailscale name). Behind a proxy there's no port to go to, so it uses the
+// preview address or subdomains, and with neither set Preview opens this popup.
+let PV = { mode: "auto", port: 0 };
+const loadPreview = () => fetch("/api/preview").then((r) => r.json()).then((p) => { PV = p; }).catch(() => {});
+loadPreview();
+const direct = () => !!location.port || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const pvDefault = (p = PV) => `${location.protocol}//${location.hostname}:${p.port}`;
+function pvMode(p = PV) { return p.mode !== "auto" ? p.mode : direct() ? "port" : p.domain ? "subdomain" : p.address ? "address" : ""; }
+function previewUrl(slug, p = PV, repo = CUR) {
+  const m = pvMode(p);
+  if (m === "port") return appUrl(port(slug));
+  if (m === "subdomain") return `${location.protocol}//${slug}--${repo}.${p.domain}${location.port ? ":" + location.port : ""}/`;
+  if (m === "address") return `${p.address || pvDefault(p)}/${encodeURIComponent(repo)}/${encodeURIComponent(slug)}/`;
+  return "";
+}
+const PV_MODES = [
+  ["auto", "Automatic", "Ports when this page's address has one, such as localhost:4000 or a Tailscale name. Otherwise subdomains or the preview address, whichever is filled in below."],
+  ["port", "Ports", "Each task's app on its own port of this host (8101, 8102…). Nothing to set up, but the browser has to reach those ports."],
+  ["address", "One preview address", "Every task at one address, under /repo/task/. One more proxy host, no wildcard. Most apps work as they are; a client-side router needs BASE_PATH as its base."],
+  ["subdomain", "Subdomains", "Each task at its own task--repo.your-domain. Apps work as they are. Needs a wildcard DNS name and certificate."],
+];
+function pvForm() {
+  const v = { mode: $("#pvModes input:checked")?.value || "auto", address: $("#pvAddress").value.trim().replace(/\/+$/, ""), domain: $("#pvDomain").value.trim().toLowerCase().replace(/^\*?\.|\.$/g, "").replace(/^https?:\/\//, ""), port: Number($("#pvPort").value) || PV.cannuPort + 50 };
+  return v;
+}
+// Show the fields the picked mode uses, and what to point where.
+function pvShow() {
+  const v = pvForm(), m = v.mode, cannu = PV.cannuPort;
+  $("#pvAddressF").hidden = $("#pvPortF").hidden = !["auto", "address"].includes(m);
+  $("#pvDomainF").hidden = !["auto", "subdomain"].includes(m);
+  $("#pvAddress").placeholder = pvDefault(v);
+  $("#pvAddressHint").innerHTML = `Point it at port <b>${v.port}</b> on this machine, the way your proxy reaches Cannu on ${cannu}, keeping the Host header and with WebSockets on. Empty means ${esc(pvDefault(v))}.`;
+  const d = v.domain || "cannu.example.com", r = CUR || "repo";
+  $("#pvDomainHint").innerHTML = `Point <b>*.${esc(d)}</b> at port <b>${cannu}</b>, the same as Cannu, with a wildcard certificate for it and WebSockets on. A preview is then like <code>list-view--${esc(r)}.${esc(d)}</code>.`;
+  const ex = m === "subdomain" || (m === "auto" && v.domain && !v.address)
+    ? [`*.${d} {\n  tls { dns <your DNS provider> }\n  reverse_proxy 127.0.0.1:${cannu}\n}`, `server_name *.${d};\nlocation / {\n  proxy_pass http://127.0.0.1:${cannu};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`]
+    : ["address", "auto"].includes(m) ? [`${(v.address || "https://cannu-preview.example.com").replace(/^https?:\/\//, "")} {\n  reverse_proxy 127.0.0.1:${v.port}\n}`, `server_name ${(v.address || "cannu-preview.example.com").replace(/^https?:\/\//, "")};\nlocation / {\n  proxy_pass http://127.0.0.1:${v.port};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`] : null;
+  $("#pvExample").hidden = !ex;
+  if (ex) $("#pvExampleBody").innerHTML = `<div class="hint">Caddy</div><pre>${esc(ex[0])}</pre><div class="hint" style="margin-top:8px">nginx</div><pre>${esc(ex[1])}</pre><div class="hint" style="margin-top:8px">Behind Docker, use the address your proxy already uses for Cannu instead of 127.0.0.1.</div>`;
+}
+function openPreviews(why) {
+  $("#pvWhy").innerHTML = why
+    ? "This page's address has no port, so Preview can't go straight to a task's port. Pick how previews reach you, test it, then save."
+    : "How Preview on a card reaches each task's app. Saved in this machine's <code>config.json</code>, for every repo.";
+  $("#pvModes").innerHTML = PV_MODES.map(([k, name, hint]) => `<label><input type="radio" name="pvmode" value="${k}" ${PV.mode === k ? "checked" : ""}><b>${name}</b><span class="hint">${hint}</span></label>`).join("");
+  $("#pvAddress").value = PV.address || ""; $("#pvDomain").value = PV.domain || ""; $("#pvPort").value = PV.port || "";
+  $("#pvTestMsg").textContent = ""; dlgMsg("#pvMsg", "");
+  pvShow();
+  openModal($("#previewDlg"));
+}
+$("#previewDlg").addEventListener("input", () => { pvShow(); $("#pvTestMsg").textContent = ""; });
+// Asks the address the browser would open for Cannu's /__cannu/ping, which
+// answers with this server's instance ID, so a different server there fails.
+async function pvTest(v) {
+  const m = pvMode({ ...PV, ...v });
+  if (!m) return [false, "Automatic has nothing to use from here: fill in the preview address or a domain."];
+  if (m === "port") {
+    const up = all.find((f) => f.appUp);
+    if (!up) return [null, "Ports need nothing set up. Start a task's app and test again to check this browser reaches its port."];
+    try { await fetch(appUrl(up.port), { mode: "no-cors", cache: "no-store" }); return [true, `This browser reached ${up.title}'s port.`]; }
+    catch { return [false, `This browser couldn't reach port ${up.port} on ${location.hostname}. Use a preview address or subdomains instead.`]; }
+  }
+  const base = m === "address" ? v.address || pvDefault(v) : `${location.protocol}//cannu-test--x.${v.domain}${location.port ? ":" + location.port : ""}`;
+  if (location.protocol === "https:" && base.startsWith("http:")) return [false, `${base} is http, and this page is https, so the browser won't open it. Use an https address.`];
+  try {
+    const j = await fetch(base + "/__cannu/ping", { cache: "no-store" }).then((r) => r.json());
+    if (j.instance !== PV.instance) return [false, `Something answered at ${base}, but it isn't this Cannu.`];
+    if (m === "address" && j.via !== "address") return [false, `${base} reaches Cannu's own port. Point it at port ${v.port}, the preview port, instead.`];
+    return [true, m === "address" ? `${base} reaches this Cannu's previews.` : `*.${v.domain} reaches this Cannu.`];
+  } catch { return [false, `Couldn't reach ${base}. Check the proxy host and its certificate${m === "subdomain" ? " (a wildcard one for *." + v.domain + ")" : ""}.`]; }
+}
+$("#pvTest").onclick = async () => {
+  $("#pvTestMsg").className = "hint"; $("#pvTestMsg").textContent = "Testing…";
+  const [ok, msg] = await pvTest(pvForm());
+  $("#pvTestMsg").className = ok ? "ok" : ok === false ? "bad" : "hint"; $("#pvTestMsg").textContent = msg;
+};
+$("#pvSave").onclick = async () => {
+  const v = pvForm(), was = PV.mode;
+  // Cannu's own, not a repo's, so not through api(), which adds /r/<repo>.
+  const r = await fetch("/api/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...v, port: Number($("#pvPort").value) || 0 }) }).then((x) => x.json()).catch(() => ({ msg: "Couldn't reach Cannu." }));
+  if (!r.ok) return dlgMsg("#pvMsg", r.msg, "bad");
+  PV = r;
+  dlgMsg("#pvMsg", `Saved.${was !== r.mode ? " Apps already running get the change when next started." : ""}`, "good");
+  setTimeout(() => closeModal($("#previewDlg")), 900);
+};
+
 // ---------- @ mentions ----------
 // Typing @ in a description or message lists the features whose name or slug
 // matches what follows. Picking one writes @slug, which the server reads to
@@ -3730,13 +3845,14 @@ function pickRepo(name) {
 const BIN = `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM5 9h14l-1 11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>`;
 const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small></button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
-    + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button>`);
+    + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button><button data-previews><span class="tick"></span>Previews</button>`);
 $("#welcomeAdd").onclick = openAddRepo;
 $("#repoMenu").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   repoMenu(false);
   if (b.dataset.rmrepo) return removeRepo(b.dataset.rmrepo);
   if (b.dataset.addrepo != null) return openAddRepo();
+  if (b.dataset.previews != null) return openPreviews();
   if (b.dataset.repo !== CUR) pickRepo(b.dataset.repo);
 });
 

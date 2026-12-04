@@ -52,7 +52,8 @@ docker compose up -d        # then open http://localhost:4000
 
 Keep Cannu's repos in their own clones, not in folders a live container
 builds from: agents commit to them and Cannu merges into their
-main. More in [Running on a server](docs/server.md).
+main. Behind a reverse proxy, the first Preview asks how previews should reach
+you. More in [Running on a server](docs/server.md).
 
 ## How a task works
 
