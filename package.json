@@ -18,6 +18,7 @@
     "index.html",
     "logo.svg",
     "logo-metal.png",
+    "apple-touch-icon.png",
     "vendor/",
     "config.example.json",
     "cannu.example.json",
