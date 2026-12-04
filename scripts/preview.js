@@ -38,10 +38,10 @@ if (!fs.existsSync(path.join(demo, ".git"))) {
   git("commit", "-q", "-m", "Demo repo for Cannu's preview");
 }
 
-// Its own config: the board on PORT, its repo.js well away from the feature
-// ports, and its state in DATA_DIR.
+// Its own config: the board on PORT, its repo.js and preview listener well
+// away from the feature ports, and its state in DATA_DIR.
 const config = path.join(DATA, "config.json");
-fs.writeFileSync(config, JSON.stringify({ port: PORT, internalPort: PORT + 10000, firstFeaturePort: PORT + 20000, stateDir: path.join(DATA, "state"), repos: [{ repo: demo, name: "demo" }] }, null, 2));
+fs.writeFileSync(config, JSON.stringify({ port: PORT, internalPort: PORT + 10000, firstFeaturePort: PORT + 20000, preview: { port: PORT + 30000 }, stateDir: path.join(DATA, "state"), repos: [{ repo: demo, name: "demo" }] }, null, 2));
 const child = spawn(process.execPath, ["server.js"], { stdio: "inherit", env: { ...process.env, CANNU_CONFIG: config } });
 child.on("exit", (c) => process.exit(c ?? 0));
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => child.kill());

@@ -58,6 +58,42 @@ export const ATTACH = path.join(HOME, "attachments"); // files pasted or dropped
 const RUNTIME = path.join(HOME, "features.json");
 if (me.name) fs.mkdirSync(STATE, { recursive: true });
 
+// ---------- previews ----------
+
+// How a browser reaches a task's app: "preview" in config.json, read on every
+// use because the Previews popup changes it. previews.js has the modes.
+export function previewSettings() {
+  let raw = {};
+  try { raw = JSON.parse(fs.readFileSync(CONFIG, "utf8")); } catch {}
+  const p = raw.preview || {};
+  return {
+    mode: ["port", "address", "subdomain"].includes(p.mode) ? p.mode : "auto",
+    address: String(p.address || "").trim().replace(/\/+$/, ""),
+    domain: String(p.domain || "").trim().toLowerCase().replace(/^\*?\.|\.$/g, ""),
+    // Clear of the repos' internal ports, which count up from port + 1.
+    port: Number(p.port) || (raw.port || 4000) + 50,
+  };
+}
+// What a task's app (and its agent) gets for previews. Behind a proxy the app
+// never has to be reachable itself, so HOST asks it to stay on localhost; an
+// app that ignores HOST still works. In address mode the app is served under
+// BASE_PATH, which is removed before requests reach it: it's for the links
+// the app writes, if it wants to. APP_URL then goes through the same proxy,
+// so the agent sees what the user sees.
+export function previewEnv(f) {
+  const s = previewSettings();
+  if (s.mode === "subdomain") return { HOST: "127.0.0.1" };
+  if (s.mode !== "address") return {};
+  const base = `/${config.name}/${f.slug}`;
+  return { HOST: "127.0.0.1", BASE_PATH: base, APP_URL: `http://127.0.0.1:${s.port}${base}` };
+}
+// A write from another site's page: refused, since Cannu has no login and its
+// API starts agents. Browsers send Origin on every POST; curl sends none.
+export const crossSite = (req) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method) || !req.headers.origin) return false;
+  try { return new URL(req.headers.origin).host !== req.headers.host; } catch { return true; }
+};
+
 // ---------- cannu.json ----------
 
 export const REPO_FILE = path.join(APP, "cannu.json");
@@ -442,7 +478,8 @@ export function brief(f) {
     `You are a feature agent started by Cannu, a dashboard that runs one agent per feature, each on its own branch and git worktree. Yours is "${f.title}" on branch ${f.branch}.`,
     `Commit your work on this branch as you go. Your folder and branch are yours to change freely: Cannu merges your branch, and the user checks it first.`,
     notes.filter(Boolean).join(" "),
-    r.app && `Your own copy of the app runs at http://localhost:${f.port} (PORT, DATA_DIR and APP_URL are set). After changing code the server loads at start, restart it with: curl -s -X POST $CANNU_URL/api/features/${f.slug}/apprestart`,
+    r.app && `Your own copy of the app runs at ${previewEnv(f).APP_URL || `http://localhost:${f.port}`} (PORT, DATA_DIR and APP_URL are set). After changing code the server loads at start, restart it with: curl -s -X POST $CANNU_URL/api/features/${f.slug}/apprestart`,
+    r.app && previewEnv(f).HOST && `The user previews it through Cannu, so it only needs to listen on HOST (${previewEnv(f).HOST}) if the app lets you choose.${previewEnv(f).BASE_PATH ? ` The preview is under BASE_PATH (${previewEnv(f).BASE_PATH}), removed before requests reach the app. Absolute paths still work, but prefer relative URLs, and give a client-side router BASE_PATH as its base.` : ""}`,
     r.check && `Before you say you're done, run the check: ${r.check}`,
     `Cannu blocks the actions below for every agent, whatever your permissions say. Don't reach for them on your own. But when the user asks you to run something, run it and let Cannu and Claude Code decide: never refuse in words, because then the user has nothing to approve. A refused call shows the user an Allow once button for that exact call, and you'll be told when to run it again. Don't retry or work around a refusal yourself. The blocked actions:\n${RULES.map((x) => "- " + x.say).join("\n")}`,
   ].filter(Boolean).join("\n");
