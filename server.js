@@ -199,6 +199,11 @@ const handler = async (req, res) => {
     res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=3600" });
     return res.end(fs.readFileSync(path.join(META, "logo.svg")));
   }
+  // iOS ignores the SVG for home-screen icons and also asks for this path itself.
+  if (url.pathname === "/apple-touch-icon.png" || url.pathname === "/apple-touch-icon-precomposed.png") {
+    res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=3600" });
+    return res.end(fs.readFileSync(path.join(META, "apple-touch-icon.png")));
+  }
   if (url.pathname === "/logo-metal.png") {
     res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=3600" });
     return res.end(fs.readFileSync(path.join(META, "logo-metal.png")));
