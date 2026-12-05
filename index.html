@@ -3689,8 +3689,17 @@ const PV_MODES = [
   ["address", "One preview address", "Every task at one address, under /repo/task/. One more proxy host, no wildcard. Most apps work as they are; a client-side router needs BASE_PATH as its base."],
   ["subdomain", "Subdomains", "Each task at its own task--repo.your-domain. Apps work as they are. Needs a wildcard DNS name and certificate."],
 ];
+// The preview address as the browser will open it. No scheme takes this
+// page's. On an https page an http address can never open (mixed content),
+// so it becomes https: the "http" people mean is the proxy's forward scheme.
+function pvAddr(raw) {
+  let a = String(raw || "").trim().replace(/\/+$/, "");
+  if (a && !/^https?:\/\//i.test(a)) a = location.protocol + "//" + a.replace(/^\/+/, "");
+  if (location.protocol === "https:") a = a.replace(/^http:/i, "https:");
+  return a;
+}
 function pvForm() {
-  const v = { mode: $("#pvModes input:checked")?.value || "auto", address: $("#pvAddress").value.trim().replace(/\/+$/, ""), domain: $("#pvDomain").value.trim().toLowerCase().replace(/^\*?\.|\.$/g, "").replace(/^https?:\/\//, ""), port: Number($("#pvPort").value) || PV.cannuPort + 50 };
+  const v = { mode: $("#pvModes input:checked")?.value || "auto", address: pvAddr($("#pvAddress").value), domain: $("#pvDomain").value.trim().toLowerCase().replace(/^\*?\.|\.$/g, "").replace(/^https?:\/\//, ""), port: Number($("#pvPort").value) || PV.cannuPort + 50 };
   return v;
 }
 // Show the fields the picked mode uses, and what to point where.
@@ -3701,11 +3710,13 @@ function pvShow() {
   $("#pvAddress").placeholder = pvDefault(v);
   // A proxy listens on 443 and forwards to the preview port, so the address the browser opens has no port.
   let viaPort = false;
-  try { viaPort = !!v.address && new URL(v.address.includes("//") ? v.address : "http://" + v.address).port === String(v.port); } catch {}
+  try { viaPort = !!v.address && new URL(v.address).port === String(v.port); } catch {}
+  const typed = $("#pvAddress").value.trim().replace(/\/+$/, "");
   $("#pvAddressHint").innerHTML = (viaPort ? `<span style="color:var(--bad)">Leave :${v.port} off if a proxy serves this address: the browser opens it on the proxy's port, and the proxy forwards to ${v.port}.</span> ` : "")
-    + `The address the browser opens. Your proxy forwards it to port <b>${v.port}</b> on this machine with <b>http</b> (Cannu doesn't speak https), the way it reaches Cannu on ${cannu}: Host header kept, WebSockets on, caching off. Empty means ${esc(pvDefault(v))}.`;
+    + (typed && typed !== v.address ? `Saved as <b>${esc(v.address)}</b>${/^http:/i.test(typed) && location.protocol === "https:" ? ", since this page is https" : ""}. ` : "")
+    + `The address the browser opens, such as https://cannu-preview.example.com. In your proxy, forward it to port <b>${v.port}</b> on this machine with scheme <b>http</b> (Cannu doesn't speak https), the way it reaches Cannu on ${cannu}: Host header kept, WebSockets on, caching off. Empty means ${esc(pvDefault(v))}.`;
   const d = v.domain || "cannu.example.com", r = CUR || "repo";
-  $("#pvDomainHint").innerHTML = `Point <b>*.${esc(d)}</b> at port <b>${cannu}</b> with <b>http</b>, the same as Cannu, with a wildcard certificate for it, WebSockets on and caching off. A preview is then like <code>list-view--${esc(r)}.${esc(d)}</code>.`;
+  $("#pvDomainHint").innerHTML = `Point <b>*.${esc(d)}</b> at port <b>${cannu}</b> with scheme <b>http</b> in your proxy, the same as Cannu, with a wildcard certificate for it, WebSockets on and caching off. A preview is then like <code>list-view--${esc(r)}.${esc(d)}</code>.`;
   const ex = m === "subdomain" || (m === "auto" && v.domain && !v.address)
     ? [`*.${d} {\n  tls { dns <your DNS provider> }\n  reverse_proxy 127.0.0.1:${cannu}\n}`, `server_name *.${d};\nlocation / {\n  proxy_pass http://127.0.0.1:${cannu};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`]
     : ["address", "auto"].includes(m) ? [`${(v.address || "https://cannu-preview.example.com").replace(/^https?:\/\//, "")} {\n  reverse_proxy 127.0.0.1:${v.port}\n}`, `server_name ${(v.address || "cannu-preview.example.com").replace(/^https?:\/\//, "")};\nlocation / {\n  proxy_pass http://127.0.0.1:${v.port};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`] : null;
