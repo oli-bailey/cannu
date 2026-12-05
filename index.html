@@ -415,7 +415,8 @@
   .setnav h2 { margin:0 10px 12px; font-size:16px; }
   .setnav button { display:flex; align-items:center; gap:9px; border:0; background:none; text-align:left; padding:7px 10px; border-radius:7px; color:var(--mute); }
   .setnav button:hover { color:var(--fg); background:color-mix(in srgb, var(--line) 55%, transparent); }
-  .setnav button.on { color:var(--fg); font-weight:600; background:var(--card); box-shadow:0 0 0 1px var(--line); }
+  .setnav button.on { color:var(--fg); font-weight:600; }
+  .setnav button.on:hover { background:none; }
   .setnav button:focus-visible { outline:2px solid var(--work); outline-offset:1px; }
   .setnav svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   /* The open page's headings fold out under it: each jumps to its part of the page, and the one in view is marked. */
