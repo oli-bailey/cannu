@@ -421,11 +421,11 @@
   /* The open page's headings fold out under it: each jumps to its part of the page, and the one in view is marked. */
   .setsub { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .28s cubic-bezier(.16,1,.3,1), opacity .2s ease; }
   .setsub.open { grid-template-rows:1fr; opacity:1; }
-  .setsub > div { overflow:hidden; display:flex; flex-direction:column; gap:1px; padding-left:21px; }
+  .setsub > div { overflow:hidden; display:flex; flex-direction:column; gap:1px; padding-left:25px; }
   .setsub.open > div { padding-top:3px; padding-bottom:6px; }
-  .setsub a { display:block; padding:4px 10px; border-left:1.5px solid var(--line); color:var(--mute); font-size:12.5px; text-decoration:none; cursor:pointer; }
+  .setsub a { display:block; padding:4px 10px; color:var(--mute); font-size:12.5px; text-decoration:none; cursor:pointer; }
   .setsub a:hover { color:var(--fg); }
-  .setsub a.on { color:var(--fg); border-left-color:var(--fg); }
+  .setsub a.on { color:var(--fg); font-weight:600; }
   @media (prefers-reduced-motion: reduce) { .setsub { transition:none; } }
   /* Headings within a page, which the side menu jumps to. */
   .setpage h3.sethead { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:14px; scroll-margin-top:12px; }
@@ -3741,21 +3741,32 @@ function fillSub(page) {
   const sub = $(`#setNav [data-sub="${page}"] > div`), body = setBody(page); if (!sub || !body) return;
   const heads = [...body.querySelectorAll("h3.sethead")].filter((h) => !h.hidden);
   sub.innerHTML = heads.length > 1 ? heads.map((h, i) => `<a data-head="${i}">${esc(h.textContent)}</a>`).join("") : "";
+  if (sub._heads?.length !== heads.length) sub._picked = undefined; // the list changed, so the old pick may point elsewhere
   sub._heads = heads;
   spySub(page);
 }
 // Marks the heading in view: the last one whose top has scrolled up to near the top of the page.
+// A heading you clicked stays marked while it's on screen, even when the page can't
+// scroll it to the top (short parts at the end), until you scroll it out of view.
 function spySub(page) {
   const sub = $(`#setNav [data-sub="${page}"] > div`), body = setBody(page); if (!sub?._heads?.length) return;
-  const top = body.getBoundingClientRect().top + 24, end = body.scrollTop + body.clientHeight >= body.scrollHeight - 2;
-  let on = 0; sub._heads.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) on = i; });
-  if (end) on = sub._heads.length - 1; // the last parts may be too short to reach the top
+  const box = body.getBoundingClientRect();
+  let on = sub._picked;
+  const p = sub._heads[on];
+  if (p && Date.now() > (sub._lock || 0)) { const r = p.getBoundingClientRect(); if (r.bottom < box.top || r.top > box.bottom - 16) on = sub._picked = undefined; }
+  if (on == null) {
+    const top = box.top + 24, end = body.scrollTop + body.clientHeight >= body.scrollHeight - 2;
+    on = 0; sub._heads.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) on = i; });
+    if (end) on = sub._heads.length - 1; // scrolled to the bottom by hand: the last parts may be too short to reach the top
+  }
   sub.querySelectorAll("a").forEach((a, i) => a.classList.toggle("on", i === on));
 }
 for (const s of document.querySelectorAll("#setDlg section .body")) s.addEventListener("scroll", () => spySub(setPage), { passive: true });
 $("#setNav").addEventListener("click", (e) => {
   const a = e.target.closest("[data-head]"); if (!a) return;
-  const h = a.parentElement._heads?.[a.dataset.head], body = setBody(setPage); if (!h) return;
+  const sub = a.parentElement, h = sub._heads?.[a.dataset.head], body = setBody(setPage); if (!h) return;
+  // Marked straight away; the smooth scroll gets a moment before "out of view" can unmark it.
+  sub._picked = Number(a.dataset.head); sub._lock = Date.now() + 800; spySub(setPage);
   body.scrollTo({ top: body.scrollTop + h.getBoundingClientRect().top - body.getBoundingClientRect().top - 12, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 function openSettings(page = setPage, why) {
