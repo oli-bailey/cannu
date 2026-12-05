@@ -1821,7 +1821,7 @@ function card(f) {
       : `<button class="nopreview" data-act="nopreview" aria-disabled="true" title="This repo has no app to preview. Set &quot;app&quot; in its cannu.json">Preview ↗</button>`}
       <button data-act="open">Open session</button>
       ${!f.merged ? `<button data-act="drop" title="${DROP_TIP}">Delete</button>` : f.ahead || f.dirty ? `<button data-act="discard" title="${DISCARD_TIP}">Delete</button>` : ""}`,
-      !f.merged || f.ahead ? `<button data-act="diff" title="Everything this task changed in a diff view">Changes</button><button class="primary" data-act="merge" title="Run the check against this branch and merge it locally. Nothing is pushed.">Check and merge</button>` : `<button class="primary" data-act="remove">Remove worktree</button>`)}
+      `<button data-act="diff" title="Everything this task changed in a diff view${f.merged ? ", including what's already merged" : ""}">Changes</button>${!f.merged || f.ahead ? `<button class="primary" data-act="merge" title="Run the check against this branch and merge it locally. Nothing is pushed.">Check and merge</button>` : `<button class="primary" data-act="remove">Remove worktree</button>`}`)}
   </div>`;
 }
 
