@@ -363,7 +363,7 @@
   #welcome ol b { color:var(--fg); font-weight:600; }
   @media (max-width:760px) { #welcome:not([hidden]) { flex-direction:column; text-align:center; gap:20px; } #welcome ol { text-align:left; } #welcome .copy { width:auto; } #welcome h2 { white-space:normal; } }
   body.norepo #board, body.norepo #boardMsg { display:none; }
-  body.norepo .filters, body.norepo #newOpen, body.norepo #notify, body.norepo #defaultsOpen, body.norepo #rings { opacity:.4; pointer-events:none; }
+  body.norepo .filters, body.norepo #newOpen, body.norepo #rings { opacity:.4; pointer-events:none; }
   /* The welcome is centred on the whole window, not the space under the header.
      Short windows fall back to sitting under the header so the two never overlap. */
   body.norepo main { min-height:100vh; box-sizing:border-box; display:flex; flex-direction:column; }
@@ -406,7 +406,29 @@
   .pvmodes b { font-weight:600; font-size:13.5px; } .pvmodes .hint { margin:0; }
   .pvtest { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .pvtest .ok { color:var(--idle); } .pvtest .bad { color:var(--bad); }
-  #previewDlg pre { white-space:pre-wrap; font-size:12px; margin:6px 0 0; padding:8px 10px; background:var(--bg); border-radius:7px; }
+  /* Settings: a menu down the left, the picked page on the right with the Close and Save row under it.
+     A fixed height, so switching pages doesn't make the popup jump. */
+  dialog.modal.setdlg { max-width:min(880px, calc(100vw - 32px)); }
+  .setdlg .panel { height:min(720px, calc(100vh - 64px)); overflow:hidden; }
+  .setwrap { display:grid; grid-template-columns:190px minmax(0, 1fr); flex:1; min-height:0; }
+  .setnav { display:flex; flex-direction:column; gap:2px; padding:16px 10px; border-right:1px solid var(--line); background:color-mix(in srgb, var(--bg) 55%, var(--card)); border-radius:14px 0 0 14px; }
+  .setnav h2 { margin:0 10px 12px; font-size:16px; }
+  .setnav button { display:flex; align-items:center; gap:9px; border:0; background:none; text-align:left; padding:7px 10px; border-radius:7px; color:var(--mute); }
+  .setnav button:hover { color:var(--fg); background:color-mix(in srgb, var(--line) 55%, transparent); }
+  .setnav button.on { color:var(--fg); font-weight:600; background:var(--card); box-shadow:0 0 0 1px var(--line); }
+  .setnav button:focus-visible { outline:2px solid var(--work); outline-offset:1px; }
+  .setnav svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .setmain { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .setpage { display:flex; flex-direction:column; flex:1; min-height:0; }
+  .setpage[hidden], .setdlg footer [hidden] { display:none; }
+  .setpage .body { flex:1; align-content:start; }
+  /* Notifications: the Previews rows, with the bell each mode shows. */
+  .nmodes label { grid-template-columns:auto auto 1fr; }
+  .nmodes input { grid-row:span 2; }
+  .nmodes .nicon { grid-row:span 2; align-self:start; color:var(--fg); }
+  .nmodes .nicon svg.i { width:16px; height:16px; }
+  .nmodes .hint { grid-column:3; }
+  #setDlg pre { white-space:pre-wrap; font-size:12px; margin:6px 0 0; padding:8px 10px; background:var(--bg); border-radius:7px; }
   .field .row { gap:8px; }
   select { font:inherit; font-size:13px; padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
   .reset { font-size:12px; color:var(--mute); background:none; border:0; padding:0; text-decoration:underline; }
@@ -697,12 +719,14 @@
   /* Words with a shorter version for phones: .wide shows on wider screens, .narrow on phones. */
   .narrow { display:none; }
   /* The ⋯ and view menus: phones only. Elsewhere the wrappers vanish from the layout, and order puts the
-     header back as it always was: rings, Agent defaults, bells, New task, repo. */
+     header back as it always was: rings, Settings, New task, repo. */
   button.morebtn { display:none; } /* button. so it beats button.sq */
   .more, .morerow { display:contents; }
-  #defaultsOpen { order:1; } #notify { order:2; } #newOpen { order:3; } #repoPick { order:4; }
+  #settingsOpen { order:1; display:inline-flex; align-items:center; gap:6px; }
+  #settingsOpen svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+  #newOpen { order:3; } #repoPick { order:4; }
   /* ---------- phones ---------- */
-  /* Tighter edges. The header is one line: logo, usage rings, ⋯ (repo, notifications, Agent defaults) and
+  /* Tighter edges. The header is one line: logo, usage rings, ⋯ (repo, Settings) and
      New task. The filters are one line: a button named after the view that opens view, show/hide and sort,
      the status chips scrolling sideways, and search as a magnifier that opens to a full-width box on its
      own line. Popups nearly fill the screen. */
@@ -722,8 +746,7 @@
     .morebtn svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
     .morebtn.sq svg { fill:currentColor; stroke:none; }
     .morebtn[aria-expanded="true"] { border-color:var(--mute); }
-    /* Opening fades and settles in like the usage card. Closed is display:none, not visibility:hidden: the bells'
-       icons share one SVG mask whose first copy is the notification switch in here, and a hidden copy blanks them all. */
+    /* Opening fades and settles in like the usage card. */
     .more { display:none; position:absolute; z-index:30; top:calc(100% + 6px); width:max-content; max-width:calc(100vw - 20px);
       padding:12px; flex-direction:column; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.16);
       opacity:0; transform:translateY(-4px) scale(.97);
@@ -736,7 +759,7 @@
     .morerow { display:flex; align-items:center; justify-content:space-between; gap:16px; }
     .morerow > .narrow { color:var(--mute); font-size:12.5px; font-weight:600; }
     .morerow:has(> [hidden]) { display:none; } /* Show all / Hide completed only exists on the boards */
-    #topMore #defaultsOpen { width:100%; }
+    #topMore #settingsOpen { width:100%; justify-content:center; }
     /* Tapping the rings opens the 5H and 7D lines in a small card under them, fading and settling in,
        instead of sliding out beside them. A tap anywhere else closes it. */
     .rings { position:static; } /* the card lines up with the header's right edge, not the rings, so it stays on screen */
@@ -768,7 +791,14 @@
     .bubble { max-width:92%; }
     .md table { display:block; overflow-x:auto; }
     #mention { min-width:0; max-width:calc(100vw - 16px); }
-    dialog.modal, dialog.modal.popdlg, #askDlg { max-width:calc(100vw - 16px); }
+    dialog.modal, dialog.modal.popdlg, dialog.modal.setdlg, #askDlg { max-width:calc(100vw - 16px); }
+    /* Settings: the left menu becomes a row of pages across the top. */
+    .setdlg .panel { height:calc(100dvh - 16px); }
+    .setwrap { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); }
+    .setnav { flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; padding:12px 14px 10px; border-right:0; border-bottom:1px solid var(--line); border-radius:14px 14px 0 0; }
+    .setnav h2 { flex:1 1 100%; margin:0 0 6px; }
+    .setnav button { padding:6px 9px; }
+    .setnav svg { display:none; }
     .panel { max-height:calc(100dvh - 16px); }
     .panel header, .panel .body, .panel footer, .dmsg { padding-left:14px; padding-right:14px; }
     /* Footers that don't fit wrap to the right, so Start agent stays under the hand, not under Close. */
@@ -911,6 +941,8 @@
 </style>
 </head>
 <body class="boarding">
+<!-- The bell icons' slash cut, defined once where it always renders: a mask inside a closed popup would blank every bell that uses it. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><mask id="cut"><rect width="24" height="24" fill="#fff"/><path d="M3 2l19 19" stroke="#000" stroke-width="5"/></mask></svg>
 <main>
   <div class="row" id="top" style="margin-bottom:36px" data-tip-below>
     <div class="grow">
@@ -918,8 +950,8 @@
       <p class="sub" style="margin:12px 0 0" id="totals"></p>
     </div>
     <div class="rings" id="rings" tabindex="0" aria-label="Claude usage"></div>
-    <!-- On phones the repo, notifications and Agent defaults fold into the ⋯ menu. Elsewhere .more and .morerow vanish from the layout. -->
-    <button class="morebtn sq" data-more="topMore" aria-haspopup="true" aria-expanded="false" aria-label="Repo, notifications and agent defaults"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+    <!-- On phones the repo and Settings fold into the ⋯ menu. Elsewhere .more and .morerow vanish from the layout. -->
+    <button class="morebtn sq" data-more="topMore" aria-haspopup="true" aria-expanded="false" aria-label="Repo and settings"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <div class="more" id="topMore">
       <div class="morerow"><span class="narrow">Repo</span>
         <div class="repopick" id="repoPick">
@@ -927,19 +959,10 @@
           <div class="repomenu" id="repoMenu" hidden></div>
         </div>
       </div>
-      <div class="morerow"><span class="narrow">Notifications</span>
-        <div class="seg" id="notify">
-          <span class="thumb"></span>
-          <button data-mode="silent" title="Silence notifications"></button>
-          <button data-mode="select" title="Notify me about tasks with their alerts on"></button>
-          <button data-mode="all" title="Notify me about every task"></button>
-        </div>
-      </div>
-      <button id="defaultsOpen">Agent defaults</button>
+      <button id="settingsOpen" title="Previews, agent defaults and notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg>Settings</button>
     </div>
     <button class="primary" id="newOpen" title="Add task [N]">+ New task</button>
   </div>
-  <div class="msg bad" id="notifyMsg" hidden style="margin-top:-12px; margin-bottom:12px"></div>
   <div class="banner" id="limitMsg" hidden style="margin:-16px auto 20px"></div>
 
   <div class="filters" data-tip-below>
@@ -1012,8 +1035,19 @@
   </div>
 </dialog>
 
-<dialog class="modal" id="previewDlg">
+<!-- Settings: a menu down the left, one page at a time on the right. Each page keeps its own
+     body and message; the footer's Save is the shown page's (Notifications saves as you pick). -->
+<dialog class="modal setdlg" id="setDlg" aria-label="Settings">
   <div class="panel">
+    <div class="setwrap">
+    <nav class="setnav" id="setNav" aria-label="Settings pages">
+      <h2>Settings</h2>
+      <button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18"/></svg>Previews</button>
+      <button data-page="defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agent defaults</button>
+      <button data-page="notify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-3.3 0-5.5 2.7-5.5 6v3.5L5 16h14l-1.5-2.5V10c0-3.3-2.2-6-5.5-6zM10 19a2 2 0 0 0 4 0"/></svg>Notifications</button>
+    </nav>
+    <div class="setmain">
+    <section class="setpage" data-page="previews" hidden>
     <header><h2>Previews</h2><div class="hint" id="pvWhy"></div></header>
     <div class="body">
       <div class="pvmodes" id="pvModes"></div>
@@ -1024,7 +1058,26 @@
       <div class="pvtest"><button id="pvTest">Test</button><span class="hint" id="pvTestMsg"></span></div>
     </div>
     <div class="dmsg" id="pvMsg"></div>
-    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave">Save</button></footer>
+    </section>
+    <section class="setpage" data-page="defaults" hidden>
+    <header><h2>Agent defaults</h2><div class="hint">What every task's agent is given. Saved under <code>agent</code> in the repo's <code>cannu.json</code> and committed on main. Agents that already started get changes from their next run.</div></header>
+    <div class="body" id="defaultsBody"></div>
+    <div class="dmsg" id="defaultsMsg"></div>
+    </section>
+    <section class="setpage" data-page="notify" hidden>
+    <header><h2>Notifications</h2><div class="hint">A browser notification when a task finishes a turn or needs you. Kept in this browser only.</div></header>
+    <div class="body">
+      <div class="pvmodes nmodes" id="notify">
+        <label><input type="radio" name="notify" value="silent"><span class="nicon"></span><b>Off</b><span class="hint">No notifications. The bells on cards stay as you set them.</span></label>
+        <label><input type="radio" name="notify" value="select"><span class="nicon"></span><b>Tasks with their bell on</b><span class="hint">Only tasks whose bell you've turned on, on their card or in their popup.</span></label>
+        <label><input type="radio" name="notify" value="all"><span class="nicon"></span><b>Every task</b><span class="hint">Every task on this repo's board.</span></label>
+      </div>
+      <div class="msg bad" id="notifyMsg" hidden></div>
+    </div>
+    </section>
+    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave" data-page="previews">Save</button><button class="primary" id="defaultsSave" data-page="defaults">Save</button></footer>
+    </div>
+    </div>
   </div>
 </dialog>
 
@@ -1070,14 +1123,6 @@
 </dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
-<dialog class="modal" id="defaultsDlg">
-  <div class="panel">
-    <header><h2>Agent defaults</h2><div class="hint">What every task's agent is given. Saved under <code>agent</code> in the repo's <code>cannu.json</code> and committed on main. Agents that already started get changes from their next run.</div></header>
-    <div class="body" id="defaultsBody"></div>
-    <div class="dmsg" id="defaultsMsg"></div>
-    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="defaultsSave">Save</button></footer>
-  </div>
-</dialog>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
@@ -1150,7 +1195,7 @@ const bell = '<rect x="11.1" y="1.5" width="1.8" height="3.5" rx=".9"/><path d="
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const svg = (p) => `<svg class="i" viewBox="0 0 24 24">${p}</svg>`;
 const ICON = {
-  off: svg(`<mask id="cut"><rect width="24" height="24" fill="#fff"/><path d="M3 2l19 19" stroke="#000" stroke-width="5"/></mask><g mask="url(#cut)">${bell}</g><path class="w" d="M3 2l19 19"/>`),
+  off: svg(`<g mask="url(#cut)">${bell}</g><path class="w" d="M3 2l19 19"/>`),
   some: svg(bell),
   all: svg(`${bell}<path class="w" d="M3.9 3.4A8.5 8.5 0 0 0 1.4 9.6"/><path class="w" d="M20.1 3.4A8.5 8.5 0 0 1 22.6 9.6"/>`),
   bell: svg(bell),
@@ -1744,8 +1789,8 @@ const head = (f, when) => `<span class="meta">${when}</span>
 // and turns this task on, even if it was on before muting (bells are kept).
 // From "all" it's the opposite: switch to "select" with every task on but this one.
 function toggleBell(slug) {
-  if (mode === "silent") { $('#notify [data-mode="select"]').click(); bells.add(slug); } // the click asks for permission, like picking it at the top
-  else if (mode === "all") { $('#notify [data-mode="select"]').click(); all.forEach((f) => bells.add(f.slug)); bells.delete(slug); }
+  if (mode === "silent") { setMode("select"); bells.add(slug); } // asks for permission, like picking it in Settings
+  else if (mode === "all") { setMode("select"); all.forEach((f) => bells.add(f.slug)); bells.delete(slug); }
   else bells.has(slug) ? bells.delete(slug) : bells.add(slug);
   store.set("notifyBells", [...bells]); render(all);
 }
@@ -1917,21 +1962,22 @@ function notifyChanges(features) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseen = 0; document.title = baseTitle(); } });
 
+// The mode is picked in Settings → Notifications, and saved as it's picked.
 function showMode() {
-  const btns = [...document.querySelectorAll("#notify button")];
-  btns.forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
-  $("#notify").style.setProperty("--i", Math.max(0, btns.findIndex((b) => b.dataset.mode === mode)));
+  for (const i of document.querySelectorAll("#notify input")) i.checked = i.value === mode;
   const denied = mode !== "silent" && window.Notification?.permission === "denied";
   $("#notifyMsg").hidden = !denied;
   $("#notifyMsg").textContent = denied ? "Notifications are blocked for this page. Allow them in the browser's site settings (the icon left of the address)." : "";
 }
-for (const b of document.querySelectorAll("#notify button")) {
-  b.innerHTML = ICON[{ silent: "off", select: "some", all: "all" }[b.dataset.mode]];
-  b.onclick = async () => {
-    mode = b.dataset.mode; store.set("notifyMode", mode);
-    if (mode !== "silent" && window.Notification?.permission === "default") await Notification.requestPermission();
-    showMode(); render(all);
-  };
+// Picking anything but Off asks the browser for permission the first time.
+async function setMode(m) {
+  mode = m; store.set("notifyMode", mode);
+  showMode(); render(all);
+  if (mode !== "silent" && window.Notification?.permission === "default") { await Notification.requestPermission(); showMode(); }
+}
+for (const i of document.querySelectorAll("#notify input")) {
+  i.parentElement.querySelector(".nicon").innerHTML = ICON[{ silent: "off", select: "some", all: "all" }[i.value]];
+  i.onchange = () => setMode(i.value);
 }
 showMode();
 
@@ -2184,8 +2230,8 @@ function moreMenu(id, open) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-more]");
   if (b) return moreMenu(b.dataset.more, b.getAttribute("aria-expanded") !== "true");
-  // Picking something (a repo, a sort, Agent defaults) is done with the menu, so it closes too.
-  if (!e.target.closest(".more") || e.target.closest("#defaultsOpen, .repomenu button")) moreMenu(null, false);
+  // Picking something (a repo, a sort, Settings) is done with the menu, so it closes too.
+  if (!e.target.closest(".more") || e.target.closest("#settingsOpen, .repomenu button")) moreMenu(null, false);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector(".more.open")) moreMenu(null, false); });
 // The sort dropdown, built like the repo one.
@@ -3585,7 +3631,7 @@ $("#newStart").addEventListener("click", (e) => {
 // A disabled (busy) one ignores it. Shift+Enter in New task saves as planned.
 for (const d of PLAIN_DLGS) d.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
-  if (e.ctrlKey || e.metaKey) { e.preventDefault(); d.querySelector("footer .primary").click(); }
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); d.querySelector("footer .primary:not([hidden])")?.click(); }
   else if (e.shiftKey && d.id === "newDlg") { e.preventDefault(); $("#addPlan").click(); }
 });
 
@@ -3641,10 +3687,38 @@ function defaultsForm(r) {
     </ul></details>`;
 }
 function fillDefaults(r) { $("#defaultsBody").innerHTML = defaultsForm(r); builtIn = r.builtIn; defaultsDirty = false; }
-$("#defaultsOpen").onclick = async () => {
-  if (!defaultsDirty) { fillDefaults(await loadDefaults()); dlgMsg("#defaultsMsg", ""); }
-  openModal($("#defaultsDlg"));
-};
+// Fresh from the repo each time the page shows, unless there are unsaved edits.
+async function showDefaults() {
+  $("#defaultsSave").hidden = !CUR;
+  if (!CUR) { $("#defaultsBody").innerHTML = `<div class="hint">Agent defaults belong to a repo. Add one first.</div>`; defaultsDirty = false; return dlgMsg("#defaultsMsg", ""); }
+  if (defaultsDirty) return;
+  try { fillDefaults(await loadDefaults()); dlgMsg("#defaultsMsg", ""); }
+  catch { dlgMsg("#defaultsMsg", "Couldn't load the agent defaults.", "bad"); }
+}
+
+// ---------- settings ----------
+// One popup, a page per area picked from the menu on its left. The last page
+// you looked at opens next time, unless something asks for a particular one.
+let setPage = store.get("settingsPage", "previews");
+function showSetPage(page) {
+  setPage = page; store.set("settingsPage", page);
+  for (const el of document.querySelectorAll("#setDlg [data-page]")) {
+    const on = el.dataset.page === page;
+    if (el.matches("#setNav button")) { el.classList.toggle("on", on); el.toggleAttribute("aria-current", on); }
+    else el.hidden = !on;
+  }
+  if (page === "previews") pvFill();
+  if (page === "defaults") showDefaults();
+  if (page === "notify") showMode();
+}
+function openSettings(page = setPage, why) {
+  if (!$("#setNav [data-page='" + page + "']")) page = "previews";
+  pvWhy(why);
+  showSetPage(page);
+  openModal($("#setDlg"));
+}
+$("#settingsOpen").onclick = () => openSettings();
+$("#setNav").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b && b.dataset.page !== setPage) { pvWhy(); showSetPage(b.dataset.page); } });
 const notSaved = () => { defaultsDirty = true; dlgMsg("#defaultsMsg", "Not saved yet."); };
 $("#defaultsBody").addEventListener("input", notSaved);
 $("#defaultsBody").addEventListener("click", (e) => {
@@ -3662,7 +3736,6 @@ $("#defaultsSave").onclick = async () => {
   if (r.msg) { dlgMsg("#defaultsMsg", r.msg, "bad"); return; }
   setModels(r); fillDefaults(r);
   dlgMsg("#defaultsMsg", "Saved and committed on main.", "good");
-  setTimeout(() => closeModal($("#defaultsDlg")), 700);
 };
 
 // ---------- previews ----------
@@ -3708,17 +3781,23 @@ function pvShow() {
   $("#pvExample").hidden = !ex;
   if (ex) $("#pvExampleBody").innerHTML = `<div class="hint">Caddy</div><pre>${esc(ex[0])}</pre><div class="hint" style="margin-top:8px">nginx</div><pre>${esc(ex[1])}</pre><div class="hint" style="margin-top:8px">Behind Docker, use the address your proxy already uses for Cannu instead of 127.0.0.1.</div>`;
 }
-function openPreviews(why) {
+// The Previews page of Settings. why: opened by a card's Preview that had nowhere to go.
+function pvWhy(why) {
   $("#pvWhy").innerHTML = why
     ? "This page's address has no port, so Preview can't go straight to a task's port. Pick how previews reach you, test it, then save."
     : "How Preview on a card reaches each task's app. Saved in this machine's <code>config.json</code>, for every repo.";
+}
+// Filled from what's saved each time the page shows, unless there are unsaved edits.
+let pvDirty = false;
+function pvFill() {
+  if (pvDirty) return;
   $("#pvModes").innerHTML = PV_MODES.map(([k, name, hint]) => `<label><input type="radio" name="pvmode" value="${k}" ${PV.mode === k ? "checked" : ""}><b>${name}</b><span class="hint">${hint}</span></label>`).join("");
   $("#pvAddress").value = PV.address || ""; $("#pvDomain").value = PV.domain || ""; $("#pvPort").value = PV.port || "";
   $("#pvTestMsg").textContent = ""; dlgMsg("#pvMsg", "");
   pvShow();
-  openModal($("#previewDlg"));
 }
-$("#previewDlg").addEventListener("input", () => { pvShow(); $("#pvTestMsg").textContent = ""; });
+const openPreviews = (why) => openSettings("previews", why);
+$('#setDlg [data-page="previews"]:not(button)').addEventListener("input", () => { pvDirty = true; pvShow(); $("#pvTestMsg").textContent = ""; dlgMsg("#pvMsg", "Not saved yet."); });
 // Asks the address the browser would open for Cannu's /__cannu/ping, which
 // answers with this server's instance ID, so a different server there fails.
 async function pvTest(v) {
@@ -3749,9 +3828,8 @@ $("#pvSave").onclick = async () => {
   // Cannu's own, not a repo's, so not through api(), which adds /r/<repo>.
   const r = await fetch("/api/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...v, port: Number($("#pvPort").value) || 0 }) }).then((x) => x.json()).catch(() => ({ msg: "Couldn't reach Cannu." }));
   if (!r.ok) return dlgMsg("#pvMsg", r.msg, "bad");
-  PV = r;
+  PV = r; pvDirty = false;
   dlgMsg("#pvMsg", `Saved.${was !== r.mode ? " Apps already running get the change when next started." : ""}`, "good");
-  setTimeout(() => closeModal($("#previewDlg")), 900);
 };
 
 // ---------- @ mentions ----------
@@ -3835,6 +3913,7 @@ function pickRepo(name) {
   document.body.classList.toggle("norepo", !REPOS.length); $("#welcome").hidden = !!REPOS.length;
   if (!REPOS.length) { CUR = ""; $("#repoName").textContent = "Repo"; all = []; return; }
   if (!REPOS.some((r) => r.name === name)) name = REPOS[0]?.name || "";
+  if (name !== CUR) defaultsDirty = false; // unsaved edits were for the other repo
   CUR = name; store.set("repo", name);
   history.replaceState(null, "", "#" + encodeURIComponent(name));
   $("#repoName").textContent = name || "Repo";
@@ -3845,14 +3924,13 @@ function pickRepo(name) {
 const BIN = `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM5 9h14l-1 11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>`;
 const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small></button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
-    + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button><button data-previews><span class="tick"></span>Previews</button>`);
+    + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button>`);
 $("#welcomeAdd").onclick = openAddRepo;
 $("#repoMenu").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   repoMenu(false);
   if (b.dataset.rmrepo) return removeRepo(b.dataset.rmrepo);
   if (b.dataset.addrepo != null) return openAddRepo();
-  if (b.dataset.previews != null) return openPreviews();
   if (b.dataset.repo !== CUR) pickRepo(b.dataset.repo);
 });
 

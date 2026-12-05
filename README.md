@@ -76,7 +76,7 @@ determined agent, so use an OS sandbox if you need a real wall.
 
 Almost everything about how Cannu works on a repo can be changed in the UI:
 the **Add repo** popup for the main branch, setup, app and check commands, and
-**Agent defaults** for the model, system prompt and permissions. Only the
+**Settings → Agent defaults** for the model, system prompt and permissions. Only the
 notes folder (`notes`) is set by editing `cannu.json`. Saving writes `cannu.json` to the
 repo's root and commits it on main, so the settings travel with the repo.
 Every key is optional, and only what differs from the defaults is saved:
