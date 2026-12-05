@@ -408,16 +408,28 @@
   .pvtest .ok { color:var(--idle); } .pvtest .bad { color:var(--bad); }
   /* Settings: a menu down the left, the picked page on the right with the Close and Save row under it.
      A fixed height, so switching pages doesn't make the popup jump. */
-  dialog.modal.setdlg { max-width:min(880px, calc(100vw - 32px)); }
-  .setdlg .panel { height:min(720px, calc(100vh - 64px)); overflow:hidden; }
-  .setwrap { display:grid; grid-template-columns:190px minmax(0, 1fr); flex:1; min-height:0; }
-  .setnav { display:flex; flex-direction:column; gap:2px; padding:16px 10px; border-right:1px solid var(--line); background:color-mix(in srgb, var(--bg) 55%, var(--card)); border-radius:14px 0 0 14px; }
+  dialog.modal.setdlg { max-width:min(1040px, calc(100vw - 32px)); }
+  .setdlg .panel { height:min(840px, calc(100vh - 48px)); overflow:hidden; }
+  .setwrap { display:grid; grid-template-columns:210px minmax(0, 1fr); flex:1; min-height:0; }
+  .setnav { display:flex; flex-direction:column; gap:2px; overflow:auto; padding:16px 10px; border-right:1px solid var(--line); background:color-mix(in srgb, var(--bg) 55%, var(--card)); border-radius:14px 0 0 14px; }
   .setnav h2 { margin:0 10px 12px; font-size:16px; }
   .setnav button { display:flex; align-items:center; gap:9px; border:0; background:none; text-align:left; padding:7px 10px; border-radius:7px; color:var(--mute); }
   .setnav button:hover { color:var(--fg); background:color-mix(in srgb, var(--line) 55%, transparent); }
   .setnav button.on { color:var(--fg); font-weight:600; background:var(--card); box-shadow:0 0 0 1px var(--line); }
   .setnav button:focus-visible { outline:2px solid var(--work); outline-offset:1px; }
   .setnav svg { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  /* The open page's headings fold out under it: each jumps to its part of the page, and the one in view is marked. */
+  .setsub { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .28s cubic-bezier(.16,1,.3,1), opacity .2s ease; }
+  .setsub.open { grid-template-rows:1fr; opacity:1; }
+  .setsub > div { overflow:hidden; display:flex; flex-direction:column; gap:1px; padding-left:21px; }
+  .setsub.open > div { padding-top:3px; padding-bottom:6px; }
+  .setsub a { display:block; padding:4px 10px; border-left:1.5px solid var(--line); color:var(--mute); font-size:12.5px; text-decoration:none; cursor:pointer; }
+  .setsub a:hover { color:var(--fg); }
+  .setsub a.on { color:var(--fg); border-left-color:var(--fg); }
+  @media (prefers-reduced-motion: reduce) { .setsub { transition:none; } }
+  /* Headings within a page, which the side menu jumps to. */
+  .setpage h3.sethead { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:14px; scroll-margin-top:12px; }
+  .setpage h3.sethead:first-child { margin-top:0; padding-top:0; border-top:0; }
   .setmain { display:flex; flex-direction:column; min-width:0; min-height:0; }
   .setpage { display:flex; flex-direction:column; flex:1; min-height:0; }
   .setpage[hidden], .setdlg footer [hidden] { display:none; }
@@ -612,6 +624,7 @@
   .repopick > button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .repopick > button svg { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:2.5; transition:transform .15s; }
   .repopick > button[aria-expanded="true"] svg { transform:rotate(180deg); }
+  .repopick > button svg.repoico { width:15px; height:15px; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transform:none; }
   .repomenu { position:absolute; right:0; top:calc(100% + 6px); z-index:20; min-width:220px; max-width:340px; padding:5px; background:var(--card); border:1px solid var(--line); border-radius:9px; box-shadow:0 8px 24px rgba(0,0,0,.12); }
   .repomenu button { display:flex; width:100%; align-items:center; gap:8px; border:0; background:none; text-align:left; padding:7px 9px; border-radius:6px; }
   .repomenu button:hover, .repomenu button:focus-visible { background:var(--bg); outline:none; }
@@ -718,13 +731,13 @@
   .pickfile { color:var(--fg); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
   /* Words with a shorter version for phones: .wide shows on wider screens, .narrow on phones. */
   .narrow { display:none; }
-  /* The ⋯ and view menus: phones only. Elsewhere the wrappers vanish from the layout, and order puts the
-     header back as it always was: rings, Settings, New task, repo. */
+  /* The ⋯ and view menus: phones only. Elsewhere the wrappers vanish from the layout, and order sets the
+     header's order: usage rings, Settings, repo, New task. */
   button.morebtn { display:none; } /* button. so it beats button.sq */
   .more, .morerow { display:contents; }
   #settingsOpen { order:1; display:inline-flex; align-items:center; gap:6px; }
   #settingsOpen svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
-  #newOpen { order:3; } #repoPick { order:4; }
+  #repoPick { order:2; } #newOpen { order:3; }
   /* ---------- phones ---------- */
   /* Tighter edges. The header is one line: logo, usage rings, ⋯ (repo, Settings) and
      New task. The filters are one line: a button named after the view that opens view, show/hide and sort,
@@ -798,7 +811,7 @@
     .setnav { flex-direction:row; flex-wrap:wrap; align-items:center; gap:4px; padding:12px 14px 10px; border-right:0; border-bottom:1px solid var(--line); border-radius:14px 14px 0 0; }
     .setnav h2 { flex:1 1 100%; margin:0 0 6px; }
     .setnav button { padding:6px 9px; }
-    .setnav svg { display:none; }
+    .setnav svg, .setsub { display:none; }
     .panel { max-height:calc(100dvh - 16px); }
     .panel header, .panel .body, .panel footer, .dmsg { padding-left:14px; padding-right:14px; }
     /* Footers that don't fit wrap to the right, so Start agent stays under the hand, not under Close. */
@@ -955,11 +968,11 @@
     <div class="more" id="topMore">
       <div class="morerow"><span class="narrow">Repo</span>
         <div class="repopick" id="repoPick">
-          <button id="repoBtn" aria-haspopup="true" aria-expanded="false"><span id="repoName">Repo</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button id="repoBtn" aria-haspopup="true" aria-expanded="false"><svg class="repoico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.5V6a3 3 0 0 1 3-3h11v16.5"/><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H19v5h-3.5"/><path d="M9 21H7.5A2.5 2.5 0 0 1 5 18.5"/><path d="M10.5 16v6l1.75-1.3L14 22v-6"/></svg><span id="repoName">Repo</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
           <div class="repomenu" id="repoMenu" hidden></div>
         </div>
       </div>
-      <button id="settingsOpen" title="Previews, agent defaults and notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M5.5 18.5l1.9-1.9M16.6 7.4l1.9-1.9"/></svg>Settings</button>
+      <button id="settingsOpen" title="Previews, agent defaults and notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4,5.76A7.2 7.2 0 0 1 9.66,5.19L9.84,2.65A9.6 9.6 0 0 1 14.16,2.65L14.34,5.19A7.2 7.2 0 0 1 15.6,5.76A7.2 7.2 0 0 1 16.72,6.57L19.02,5.45A9.6 9.6 0 0 1 21.18,9.19L19.07,10.63A7.2 7.2 0 0 1 19.2,12A7.2 7.2 0 0 1 19.07,13.37L21.18,14.81A9.6 9.6 0 0 1 19.02,18.55L16.72,17.43A7.2 7.2 0 0 1 15.6,18.24A7.2 7.2 0 0 1 14.34,18.81L14.16,21.35A9.6 9.6 0 0 1 9.84,21.35L9.66,18.81A7.2 7.2 0 0 1 8.4,18.24A7.2 7.2 0 0 1 7.28,17.43L4.98,18.55A9.6 9.6 0 0 1 2.82,14.81L4.93,13.37A7.2 7.2 0 0 1 4.8,12A7.2 7.2 0 0 1 4.93,10.63L2.82,9.19A9.6 9.6 0 0 1 4.98,5.45L7.28,6.57A7.2 7.2 0 0 1 8.4,5.76Z"/><circle cx="12" cy="12" r="3.4"/></svg>Settings</button>
     </div>
     <button class="primary" id="newOpen" title="Add task [N]">+ New task</button>
   </div>
@@ -1042,19 +1055,22 @@
     <div class="setwrap">
     <nav class="setnav" id="setNav" aria-label="Settings pages">
       <h2>Settings</h2>
-      <button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18"/></svg>Previews</button>
-      <button data-page="defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agent defaults</button>
-      <button data-page="notify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-3.3 0-5.5 2.7-5.5 6v3.5L5 16h14l-1.5-2.5V10c0-3.3-2.2-6-5.5-6zM10 19a2 2 0 0 0 4 0"/></svg>Notifications</button>
+      <button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18"/></svg>Previews</button><div class="setsub" data-sub="previews"><div></div></div>
+      <button data-page="defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agent defaults</button><div class="setsub" data-sub="defaults"><div></div></div>
+      <button data-page="notify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-3.3 0-5.5 2.7-5.5 6v3.5L5 16h14l-1.5-2.5V10c0-3.3-2.2-6-5.5-6zM10 19a2 2 0 0 0 4 0"/></svg>Notifications</button><div class="setsub" data-sub="notify"><div></div></div>
     </nav>
     <div class="setmain">
     <section class="setpage" data-page="previews" hidden>
     <header><h2>Previews</h2><div class="hint" id="pvWhy"></div></header>
     <div class="body">
+      <h3 class="sethead">How previews reach you</h3>
       <div class="pvmodes" id="pvModes"></div>
+      <h3 class="sethead" id="pvWhere">Addresses</h3>
       <div class="field" id="pvAddressF"><label for="pvAddress">Preview address</label><input type="text" id="pvAddress"><div class="hint" id="pvAddressHint"></div></div>
       <div class="field" id="pvPortF"><label for="pvPort">Preview port</label><input type="text" id="pvPort" inputmode="numeric"><div class="hint">Where Cannu serves the preview address, on the same network addresses as itself.</div></div>
       <div class="field" id="pvDomainF"><label for="pvDomain">Domain</label><input type="text" id="pvDomain" placeholder="cannu.example.com"><div class="hint" id="pvDomainHint"></div></div>
       <details id="pvExample"><summary class="hint">Example proxy config</summary><div id="pvExampleBody"></div></details>
+      <h3 class="sethead">Test</h3>
       <div class="pvtest"><button id="pvTest">Test</button><span class="hint" id="pvTestMsg"></span></div>
     </div>
     <div class="dmsg" id="pvMsg"></div>
@@ -3654,10 +3670,12 @@ function defaultsForm(r) {
   const plugins = r.plugins.length ? r.plugins.map((p) => `<code>${esc(p)}</code>`).join(", ") : "none";
   const pony = r.plugins.includes("ponytail") ? ` Ponytail switches itself on at the start of every session, at its own default level, which is <b>${esc(r.ponytailLevel)}</b> on this machine. That's why it isn't in the system prompt. ${v.env.PONYTAIL_DEFAULT_MODE ? `Agents run it at <b>${esc(v.env.PONYTAIL_DEFAULT_MODE)}</b>, from <code>PONYTAIL_DEFAULT_MODE</code> below.` : `To pick a level for agents only, add <code>PONYTAIL_DEFAULT_MODE=full</code> (or <code>off</code>, <code>lite</code>, <code>ultra</code>) under Environment variables.`}` : "";
   return `
+    <h3 class="sethead">Model</h3>
     <div class="field"><label for="dModel">Model</label><select id="dModel">${modelOptions(v.model, false)}</select>
       <div class="hint">Used by every task that doesn't pick its own in New task.</div></div>
     <div class="field"><label class="switch"><input type="checkbox" id="dAuto" ${v.autoContinue ? "checked" : ""}>Carry on by itself after a usage limit resets</label>
       <div class="hint">Agents held by a full 5-hour or weekly limit start or carry on in the background once it resets. Off: their cards offer Carry on instead. Also on the limit banner above the board while a limit is full.</div></div>
+    <h3 class="sethead">Prompt and environment</h3>
     <div class="field"><label for="dSystem">System prompt for ${esc(CUR)}${reset("systemPrompt")}</label>
       <textarea id="dSystem" class="tall" placeholder="Empty: agents get Claude Code's own system prompt, plus CLAUDE.md.">${esc(v.systemPrompt)}</textarea>
       <div class="hint">This repo only: added to the system prompt of every agent in ${esc(CUR)}, on every run. Each repo has its own. Slash commands don't run from here, so ask for a skill in words.</div></div>
@@ -3665,7 +3683,9 @@ function defaultsForm(r) {
       <div class="hint">The repo's <code>CLAUDE.md</code>, and your Claude Code plugins: ${plugins}.${pony}</div></div>
     <div class="field"><label for="dEnv">Environment variables${reset("env")}</label>
       <textarea id="dEnv" placeholder="NAME=value, one per line">${esc(env)}</textarea></div>
+    <h3 class="sethead">Messages</h3>
     ${TEXTS.map(([k, name, hint]) => `<div class="field"><label for="d_${k}">${name}${reset(k)}</label><textarea id="d_${k}">${esc(v[k])}</textarea><div class="hint">${hint}</div></div>`).join("")}
+    <h3 class="sethead">Permissions</h3>
     <div class="field"><label for="dMode">Background turns decide what they may do with${reset("permissionMode")}</label>
       <select id="dMode"><option value="auto" ${v.permissionMode === "auto" ? "selected" : ""}>Auto mode: Claude Code judges each action</option><option value="acceptEdits" ${v.permissionMode === "acceptEdits" ? "selected" : ""}>Only edits and the list below</option></select>
       <div class="hint">Terminal sessions use your own Claude Code setting. Whatever's refused is listed on the card with Allow once.</div></div>
@@ -3677,6 +3697,7 @@ function defaultsForm(r) {
     <div class="field"><label>Cannu's own rules, for every agent and session</label>
       <ul class="hint">${r.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
       <div class="hint">Checked by Cannu's hook before every action and listed in every agent's system prompt. They guard what agents share: main, other branches and worktrees, the stash, git config, GitHub and the rest of the machine. Only Allow once on a card gets past one.</div></div>
+    <h3 class="sethead">Fixed by Cannu</h3>
     <details class="fixed"><summary>Also sent, and fixed because the dashboard relies on it</summary><ul>
       <li>The first message: your words, then a marked block naming the task and where to find the notes of continued and @tagged tasks.</li>
       <li>A short system prompt saying how Cannu works: its branch, where its notes go, how to restart its app, which check to run, and Cannu's own rules above.</li>
@@ -3686,7 +3707,7 @@ function defaultsForm(r) {
       <li>The credentials file from Cannu's <code>config.json</code> (<code>--settings</code>), if set, so the dashboard never reads the key.</li>
     </ul></details>`;
 }
-function fillDefaults(r) { $("#defaultsBody").innerHTML = defaultsForm(r); builtIn = r.builtIn; defaultsDirty = false; }
+function fillDefaults(r) { $("#defaultsBody").innerHTML = defaultsForm(r); builtIn = r.builtIn; defaultsDirty = false; fillSub("defaults"); }
 // Fresh from the repo each time the page shows, unless there are unsaved edits.
 async function showDefaults() {
   $("#defaultsSave").hidden = !CUR;
@@ -3707,10 +3728,36 @@ function showSetPage(page) {
     if (el.matches("#setNav button")) { el.classList.toggle("on", on); el.toggleAttribute("aria-current", on); }
     else el.hidden = !on;
   }
+  for (const s of document.querySelectorAll("#setNav .setsub")) s.classList.toggle("open", s.dataset.sub === page);
   if (page === "previews") pvFill();
   if (page === "defaults") showDefaults();
   if (page === "notify") showMode();
+  fillSub(page);
 }
+// The open page's headings, listed under its name in the side menu. Hidden ones
+// (Previews' Addresses in Ports mode) are left out; a page with one or none gets no list.
+const setBody = (page) => $(`#setDlg section[data-page="${page}"] .body`);
+function fillSub(page) {
+  const sub = $(`#setNav [data-sub="${page}"] > div`), body = setBody(page); if (!sub || !body) return;
+  const heads = [...body.querySelectorAll("h3.sethead")].filter((h) => !h.hidden);
+  sub.innerHTML = heads.length > 1 ? heads.map((h, i) => `<a data-head="${i}">${esc(h.textContent)}</a>`).join("") : "";
+  sub._heads = heads;
+  spySub(page);
+}
+// Marks the heading in view: the last one whose top has scrolled up to near the top of the page.
+function spySub(page) {
+  const sub = $(`#setNav [data-sub="${page}"] > div`), body = setBody(page); if (!sub?._heads?.length) return;
+  const top = body.getBoundingClientRect().top + 24, end = body.scrollTop + body.clientHeight >= body.scrollHeight - 2;
+  let on = 0; sub._heads.forEach((h, i) => { if (h.getBoundingClientRect().top <= top) on = i; });
+  if (end) on = sub._heads.length - 1; // the last parts may be too short to reach the top
+  sub.querySelectorAll("a").forEach((a, i) => a.classList.toggle("on", i === on));
+}
+for (const s of document.querySelectorAll("#setDlg section .body")) s.addEventListener("scroll", () => spySub(setPage), { passive: true });
+$("#setNav").addEventListener("click", (e) => {
+  const a = e.target.closest("[data-head]"); if (!a) return;
+  const h = a.parentElement._heads?.[a.dataset.head], body = setBody(setPage); if (!h) return;
+  body.scrollTo({ top: body.scrollTop + h.getBoundingClientRect().top - body.getBoundingClientRect().top - 12, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
 function openSettings(page = setPage, why) {
   if (!$("#setNav [data-page='" + page + "']")) page = "previews";
   pvWhy(why);
@@ -3771,6 +3818,7 @@ function pvShow() {
   const v = pvForm(), m = v.mode, cannu = PV.cannuPort;
   $("#pvAddressF").hidden = $("#pvPortF").hidden = !["auto", "address"].includes(m);
   $("#pvDomainF").hidden = !["auto", "subdomain"].includes(m);
+  $("#pvWhere").hidden = m === "port"; fillSub("previews");
   $("#pvAddress").placeholder = pvDefault(v);
   $("#pvAddressHint").innerHTML = `Point it at port <b>${v.port}</b> on this machine, the way your proxy reaches Cannu on ${cannu}, keeping the Host header and with WebSockets on. Empty means ${esc(pvDefault(v))}.`;
   const d = v.domain || "cannu.example.com", r = CUR || "repo";
