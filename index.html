@@ -6,13 +6,16 @@
 <!-- iOS zooms in when you tap a text box under 16px. maximum-scale=1 stops that, and iOS still lets you pinch-zoom.
      iOS only: on Android it would block pinch-zoom. -->
 <script>if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) document.querySelector("meta[name=viewport]").content += ", maximum-scale=1";</script>
+<!-- Light or dark as picked in Settings → General (this browser only), set before the page draws so it never flashes. -->
+<script>try { const t = JSON.parse(localStorage.getItem("theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
 <title>Cannu</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Cannu">
 <style>
   :root { --bg:#fafafa; --card:#fff; --fg:#111; --mute:#666; --line:#e3e3e3; --work:#2563eb; --you:#d97706; --idle:#16a34a; --bad:#dc2626; --merged:#7c3aed; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f0f10; --card:#18181b; --fg:#eee; --mute:#9a9a9a; --line:#2a2a2e; --merged:#a78bfa; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg:#0f0f10; --card:#18181b; --fg:#eee; --mute:#9a9a9a; --line:#2a2a2e; --merged:#a78bfa; } }
+  :root[data-theme=dark] { color-scheme:dark; --bg:#0f0f10; --card:#18181b; --fg:#eee; --mute:#9a9a9a; --line:#2a2a2e; --merged:#a78bfa; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; }
   main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
@@ -150,7 +153,8 @@
   .pix { --s:14px; display:inline-grid; grid-template-columns:repeat(3,1fr); width:var(--s); height:var(--s); flex:none;
     gap:calc(var(--s) * var(--gap, .065));
     color:#1d6fd1; filter:drop-shadow(0 0 calc(var(--s)*.08) currentColor); }
-  @media (prefers-color-scheme: dark) { .pix { color:#9ccbf0 } }
+  @media (prefers-color-scheme: dark) { :where(:root:not([data-theme=light])) .pix { color:#9ccbf0 } }
+  :where(:root[data-theme=dark]) .pix { color:#9ccbf0 }
   .pix i { background:currentColor; border-radius:calc(var(--r, .5) * 50%); opacity:0; animation:1s linear infinite; }
   @media (prefers-reduced-motion:reduce) { .pix, .pix i { animation:none !important } .pix i { opacity:.85 } }
   
@@ -354,7 +358,8 @@
   #welcome:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:48px; padding:48px 0; }
   /* The metal C sits on black: a rounded tile in light mode, and in dark mode lighten drops the black into the page. */
   #welcome img { width:min(320px, 70vw); aspect-ratio:1.1; object-fit:cover; flex:none; border-radius:18px; }
-  @media (prefers-color-scheme: dark) { #welcome img { mix-blend-mode:lighten; border-radius:0; } }
+  @media (prefers-color-scheme: dark) { :where(:root:not([data-theme=light])) #welcome img { mix-blend-mode:lighten; border-radius:0; } }
+  :where(:root[data-theme=dark]) #welcome img { mix-blend-mode:lighten; border-radius:0; }
   /* The heading stays on one line and the text below wraps to its width. */
   #welcome .copy { width:min-content; }
   #welcome h2 { margin:0 0 10px; font-size:26px; line-height:1.15; letter-spacing:-.02em; white-space:nowrap; }
@@ -371,7 +376,8 @@
   @media (min-height:700px) { body.norepo #welcome { position:fixed; inset:0; padding:0 16px; pointer-events:none; } body.norepo #welcome > * { pointer-events:auto; } }
   .brand { display:flex; align-items:center; gap:14px; }
   .brand img { width:48px; height:48px; }
-  @media (prefers-color-scheme: dark) { .brand img { filter:invert(1); } }
+  @media (prefers-color-scheme: dark) { :where(:root:not([data-theme=light])) .brand img { filter:invert(1); } }
+  :where(:root[data-theme=dark]) .brand img { filter:invert(1); }
   /* Logo: a still .pix grid spelling "C", in the text colour instead of blue. Lit cells have .on. */
   .pix.logo { --s:48px; --slow:1.6; color:var(--fg); cursor:pointer; filter:none; } /* no glow, unlike the loaders; click: logoPlay() sets it alight, fire 1.6x slower */
   .pix.logo i { opacity:.12; } .pix.logo i.on { opacity:1; }
@@ -441,6 +447,10 @@
   .nmodes .nicon { grid-row:span 2; align-self:start; color:var(--fg); }
   .nmodes .nicon svg.i { width:16px; height:16px; }
   .nmodes .hint { grid-column:3; }
+  /* A setting on one line: its name and hint on the left, the control on the right. */
+  .setrow { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .setrow b { font-weight:600; font-size:13.5px; } .setrow .hint { margin:2px 0 0; }
+  #themeSeg button { opacity:1; } #themeSeg button:not(.on):hover { background:var(--bg); }
   #setDlg pre { white-space:pre-wrap; font-size:12px; margin:6px 0 0; padding:8px 10px; background:var(--bg); border-radius:7px; }
   .field .row { gap:8px; }
   select { font:inherit; font-size:13px; padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
@@ -888,8 +898,10 @@
   /* ---------- Changes: a diff, laid out like a GitHub pull request's Files changed ---------- */
   :root { --dadd:#e6ffec; --daddn:#ccffd8; --daddw:#abf2bc; --ddel:#ffebe9; --ddeln:#ffd7d5; --ddelw:rgb(255 129 130 / .4); --dhunk:#ddf4ff; --dempty:#f6f8fa; --daddfg:#1a7f37; --ddelfg:#cf222e;
     --hk:#cf222e; --hs:#0a3069; --hc:#6e7781; --hn:#0550ae; --ht:#8250df; --hb:#953800; --hg:#116329; }
-  @media (prefers-color-scheme: dark) { :root { --dadd:rgb(46 160 67 / .15); --daddn:rgb(63 185 80 / .3); --daddw:rgb(46 160 67 / .4); --ddel:rgb(248 81 73 / .1); --ddeln:rgb(248 81 73 / .3); --ddelw:rgb(248 81 73 / .4); --dhunk:rgb(56 139 253 / .12); --dempty:rgb(255 255 255 / .025); --daddfg:#3fb950; --ddelfg:#f85149;
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --dadd:rgb(46 160 67 / .15); --daddn:rgb(63 185 80 / .3); --daddw:rgb(46 160 67 / .4); --ddel:rgb(248 81 73 / .1); --ddeln:rgb(248 81 73 / .3); --ddelw:rgb(248 81 73 / .4); --dhunk:rgb(56 139 253 / .12); --dempty:rgb(255 255 255 / .025); --daddfg:#3fb950; --ddelfg:#f85149;
     --hk:#ff7b72; --hs:#a5d6ff; --hc:#8b949e; --hn:#79c0ff; --ht:#d2a8ff; --hb:#ffa657; --hg:#7ee787; } }
+  :root[data-theme=dark] { --dadd:rgb(46 160 67 / .15); --daddn:rgb(63 185 80 / .3); --daddw:rgb(46 160 67 / .4); --ddel:rgb(248 81 73 / .1); --ddeln:rgb(248 81 73 / .3); --ddelw:rgb(248 81 73 / .4); --dhunk:rgb(56 139 253 / .12); --dempty:rgb(255 255 255 / .025); --daddfg:#3fb950; --ddelfg:#f85149;
+    --hk:#ff7b72; --hs:#a5d6ff; --hc:#8b949e; --hn:#79c0ff; --ht:#d2a8ff; --hb:#ffa657; --hg:#7ee787; }
   dialog.modal#diffDlg { max-width:none; width:calc(100vw - 32px); }
   #diffDlg .panel { height:calc(100vh - 32px); max-height:none; overflow:hidden; }
   #diffDlg header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 16px 12px; border-bottom:1px solid var(--line); }
@@ -1050,15 +1062,15 @@
 </dialog>
 
 <!-- Settings: a menu down the left, one page at a time on the right. Each page keeps its own
-     body and message; the footer's Save is the shown page's (Notifications saves as you pick). -->
+     body and message; the footer's Save is the shown page's (General saves as you pick). -->
 <dialog class="modal setdlg" id="setDlg" aria-label="Settings">
   <div class="panel">
     <div class="setwrap">
     <nav class="setnav" id="setNav" aria-label="Settings pages">
       <h2>Settings</h2>
+      <button data-page="general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>General</button><div class="setsub" data-sub="general"><div></div></div>
       <button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18"/></svg>Previews</button><div class="setsub" data-sub="previews"><div></div></div>
       <button data-page="defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agent defaults</button><div class="setsub" data-sub="defaults"><div></div></div>
-      <button data-page="notify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c-3.3 0-5.5 2.7-5.5 6v3.5L5 16h14l-1.5-2.5V10c0-3.3-2.2-6-5.5-6zM10 19a2 2 0 0 0 4 0"/></svg>Notifications</button><div class="setsub" data-sub="notify"><div></div></div>
     </nav>
     <div class="setmain">
     <section class="setpage" data-page="previews" hidden>
@@ -1081,15 +1093,24 @@
     <div class="body" id="defaultsBody"></div>
     <div class="dmsg" id="defaultsMsg"></div>
     </section>
-    <section class="setpage" data-page="notify" hidden>
-    <header><h2>Notifications</h2><div class="hint">A browser notification when a task finishes a turn or needs you. Kept in this browser only.</div></header>
+    <section class="setpage" data-page="general" hidden>
+    <header><h2>General</h2><div class="hint">Saved in this browser only, so each browser and device keeps its own.</div></header>
     <div class="body">
+      <h3 class="sethead">Appearance</h3>
+      <div class="setrow"><div><b>Theme</b><div class="hint">System follows your device's light or dark setting.</div></div>
+        <div class="seg text" id="themeSeg"><span class="thumb"></span><button data-val="system">System</button><button data-val="light">Light</button><button data-val="dark">Dark</button></div></div>
+      <h3 class="sethead">Notifications</h3>
+      <div class="hint">A browser notification when a task finishes a turn or needs you.</div>
       <div class="pvmodes nmodes" id="notify">
         <label><input type="radio" name="notify" value="silent"><span class="nicon"></span><b>Off</b><span class="hint">No notifications. The bells on cards stay as you set them.</span></label>
         <label><input type="radio" name="notify" value="select"><span class="nicon"></span><b>Tasks with their bell on</b><span class="hint">Only tasks whose bell you've turned on, on their card or in their popup.</span></label>
         <label><input type="radio" name="notify" value="all"><span class="nicon"></span><b>Every task</b><span class="hint">Every task on this repo's board.</span></label>
       </div>
+      <div class="pvtest"><button id="notifyTest">Send a test</button><span class="hint" id="notifyPerm"></span></div>
       <div class="msg bad" id="notifyMsg" hidden></div>
+      <h3 class="sethead">Confirmations</h3>
+      <label class="switch"><input type="checkbox" id="askDelete">Ask before deleting a task</label>
+      <div class="hint" style="margin-top:-4px">Turned off by "Don't ask again" on Delete. Deleted tasks can be restored from Deleted either way.</div>
     </div>
     </section>
     <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave" data-page="previews">Save</button><button class="primary" id="defaultsSave" data-page="defaults">Save</button></footer>
@@ -1985,7 +2006,17 @@ function showMode() {
   const denied = mode !== "silent" && window.Notification?.permission === "denied";
   $("#notifyMsg").hidden = !denied;
   $("#notifyMsg").textContent = denied ? "Notifications are blocked for this page. Allow them in the browser's site settings (the icon left of the address)." : "";
+  // What the browser allows, so it's clear why nothing arrives.
+  const p = window.Notification?.permission;
+  $("#notifyPerm").textContent = !window.Notification ? (window.isSecureContext ? "This browser doesn't support notifications." : "Browsers only allow notifications over https or on localhost.")
+    : p === "granted" ? "Browser permission: allowed." : p === "denied" ? "Browser permission: blocked." : "Browser permission: not asked yet. Send a test to be asked.";
 }
+$("#notifyTest").onclick = async () => {
+  if (!window.Notification) return;
+  if (Notification.permission === "default") await Notification.requestPermission();
+  if (Notification.permission === "granted") new Notification("Cannu", { body: mode === "silent" ? "Notifications reach this browser. They're off, so pick when you want them." : "Notifications reach this browser.", tag: "cannu-test" });
+  showMode(); if (Notification.permission === "denied") { $("#notifyMsg").hidden = false; $("#notifyMsg").textContent = "Notifications are blocked for this page. Allow them in the browser's site settings (the icon left of the address)."; }
+};
 // Picking anything but Off asks the browser for permission the first time.
 async function setMode(m) {
   mode = m; store.set("notifyMode", mode);
@@ -3721,7 +3752,7 @@ async function showDefaults() {
 // ---------- settings ----------
 // One popup, a page per area picked from the menu on its left. The last page
 // you looked at opens next time, unless something asks for a particular one.
-let setPage = store.get("settingsPage", "previews");
+let setPage = store.get("settingsPage", "general");
 function showSetPage(page) {
   setPage = page; store.set("settingsPage", page);
   for (const el of document.querySelectorAll("#setDlg [data-page]")) {
@@ -3732,7 +3763,7 @@ function showSetPage(page) {
   for (const s of document.querySelectorAll("#setNav .setsub")) s.classList.toggle("open", s.dataset.sub === page);
   if (page === "previews") pvFill();
   if (page === "defaults") showDefaults();
-  if (page === "notify") showMode();
+  if (page === "general") showGeneral();
   fillSub(page);
 }
 // The open page's headings, listed under its name in the side menu. Hidden ones
@@ -3771,12 +3802,28 @@ $("#setNav").addEventListener("click", (e) => {
   body.scrollTo({ top: body.scrollTop + h.getBoundingClientRect().top - body.getBoundingClientRect().top - 12, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 function openSettings(page = setPage, why) {
-  if (!$("#setNav [data-page='" + page + "']")) page = "previews";
+  if (!$("#setNav [data-page='" + page + "']")) page = "general";
   pvWhy(why);
+  openModal($("#setDlg")); // open first, so the General page's switcher can measure its words
   showSetPage(page);
-  openModal($("#setDlg"));
 }
 $("#settingsOpen").onclick = () => openSettings();
+
+// The General page: this browser's own settings, each saved as it's picked.
+// Theme: System leaves it to prefers-color-scheme; Light or Dark sets data-theme,
+// which the head script also sets before the page draws.
+let theme = store.get("theme", "system");
+makeSeg($("#themeSeg"), () => theme, (v) => {
+  theme = v; store.set("theme", v);
+  if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+});
+const placeThemeSeg = segs[segs.length - 1];
+// Delete's "Don't ask again" ticks skipDeleteAsk; this puts the question back.
+$("#askDelete").onchange = (e) => store.set("skipDeleteAsk", !e.target.checked);
+function showGeneral() {
+  showMode(); placeThemeSeg();
+  $("#askDelete").checked = !store.get("skipDeleteAsk", false);
+}
 $("#setNav").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b && b.dataset.page !== setPage) { pvWhy(); showSetPage(b.dataset.page); } });
 const notSaved = () => { defaultsDirty = true; dlgMsg("#defaultsMsg", "Not saved yet."); };
 $("#defaultsBody").addEventListener("input", notSaved);
