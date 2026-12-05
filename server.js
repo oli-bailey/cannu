@@ -9,8 +9,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import { META, CONFIG, LOCAL, all, repos, repoEntry, watchUsage, planUsage, previewSettings, crossSite } from "./lib.js";
-import { INSTANCE, ping, subdomainOf, subdomain, subdomainUpgrade, listenAddress } from "./previews.js";
-watchUsage();
+import { INSTANCE, ping, subdomainOf, subdomain, subdomainUpgrade, listenAddress, closeAddress } from "./previews.js";
+const usageTimer = watchUsage();
+// Set when this server.js was started by an earlier one that restarted (see
+// restart below). Taken out of the environment so repo.js, apps and agents,
+// and a preview copy of Cannu among them, don't inherit it.
+const KEPT = process.env.CANNU_KEEPER === "1";
+delete process.env.CANNU_KEEPER;
 
 const PORT = all.port || 4000;
 const LOGS = LOCAL;
@@ -38,7 +43,8 @@ for (const r of repos) {
   if (!fs.existsSync(path.join(r.dir, ".git"))) { console.log(`${r.name}: ${r.dir} isn't a git repo, skipped`); continue; }
   start(r);
 }
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { for (const k of kids.values()) k.proc.kill(); process.exit(0); });
+const quit = () => { for (const k of kids.values()) k.proc.kill(); process.exit(0); };
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, quit);
 
 function proxy(req, res, r, rest) {
   const up = http.request({ host: "127.0.0.1", port: r.port, path: rest, method: req.method, headers: req.headers }, (u) => { res.writeHead(u.statusCode, u.headers); u.pipe(res); });
@@ -164,6 +170,9 @@ function addRepo(dir, wanted, settings) {
   return { ok: true, name, msg: `Added ${name}.${note}` };
 }
 
+const features = (r) => fetch(`http://127.0.0.1:${r.port}/api/features`).then((x) => x.json()).catch(() => []);
+const busyFeature = (f) => f.settingUp || ["working", "needs-you", "stuck"].includes(f.live?.state);
+
 // Takes a repo off the board. Nothing on disk is deleted: the repo, its
 // worktrees, its notes and Cannu's own state for it all stay, so adding it
 // back picks up where it was.
@@ -171,8 +180,8 @@ async function removeRepo(name) {
   const r = repos.find((x) => x.name === name);
   if (!r) return { ok: false, msg: "No repo by that name." };
   if (kids.has(name)) {
-    const list = await fetch(`http://127.0.0.1:${r.port}/api/features`).then((x) => x.json()).catch(() => []);
-    const busy = list.filter((f) => f.settingUp || ["working", "needs-you", "stuck"].includes(f.live?.state));
+    const list = await features(r);
+    const busy = list.filter(busyFeature);
     if (busy.length) return { ok: false, msg: `An agent is still working in ${name} (${busy.map((f) => f.title).join(", ")}). Let it finish first.` };
     // Its previews would otherwise keep running with nothing to stop them.
     for (const f of list.filter((x) => x.appUp)) await fetch(`http://127.0.0.1:${r.port}/api/features/${f.slug}/appstop`, { method: "POST", body: "{}" }).catch(() => {});
@@ -209,6 +218,58 @@ function savePreview(b) {
   return { ok: true, ...previewInfo() };
 }
 const previewInfo = () => ({ ...previewSettings(), instance: INSTANCE, cannuPort: PORT });
+
+// Settings → General's Restart backend: every repo.js stops and a fresh
+// server.js starts from the code on disk, so a change merged into Cannu itself
+// takes effect without going to a terminal. Apps, terminal sessions and
+// background turns are detached and keep running, but a turn going right now
+// loses its reply on the card, so busy agents are named first and need force.
+// This process can't swap itself for the new one and keep its PID, and the PID
+// is what's watched (PID 1 in Docker, where exiting restarts the container and
+// ends every agent with it; a terminal; a service). So the first restart turns
+// it into a bare keeper that only runs the new server.js; that one, and each
+// after it, exits with RESTART and the keeper starts it again.
+const RESTART = 75;
+const BOOT = Date.now(); // the page waits for this to change
+let restarting = false;
+const listeners = [];
+async function restart(force) {
+  if (restarting) return { ok: true, msg: "Already restarting." };
+  if (!force) {
+    const busy = [];
+    for (const r of repos.filter((x) => kids.has(x.name))) for (const f of (await features(r)).filter(busyFeature)) busy.push(`${f.title} (${r.name})`);
+    if (busy.length) return { ok: false, busy, msg: `${busy.length === 1 ? "An agent is" : "Agents are"} working: ${busy.join(", ")}. They keep running, but a turn going now loses its reply on the card.` };
+  }
+  // Code that doesn't parse would leave Cannu down with nothing to restart it from here.
+  for (const f of ["server.js", "repo.js", "lib.js", "previews.js"]) {
+    try { execFileSync(process.execPath, ["--check", path.join(META, f)], { stdio: "pipe" }); }
+    catch (e) { return { ok: false, msg: `Not restarted: ${f} doesn't parse.\n${String(e.stderr || e.message).trim()}` }; }
+  }
+  restarting = true;
+  setTimeout(stopAndRestart, 200); // after this answer has gone out
+  return { ok: true, boot: BOOT, msg: "Restarting." };
+}
+async function stopAndRestart() {
+  console.log("Restarting");
+  const procs = [...kids.values()].map((k) => k.proc);
+  kids.clear(); // first, so their exits aren't taken as crashes to restart
+  await Promise.all(procs.map((p) => new Promise((res) => {
+    if (p.exitCode !== null || p.signalCode) return res();
+    p.once("exit", res); p.kill();
+    setTimeout(() => { p.kill("SIGKILL"); res(); }, 5000);
+  })));
+  if (KEPT) process.exit(RESTART);
+  clearInterval(usageTimer);
+  await Promise.all([closeAddress(), ...listeners.map((s) => new Promise((res) => { s.close(() => res()); s.closeAllConnections(); }))]);
+  for (const sig of ["SIGINT", "SIGTERM"]) process.off(sig, quit);
+  let child;
+  const run = () => {
+    child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit", env: { ...process.env, CANNU_KEEPER: "1" }, windowsHide: true });
+    child.on("exit", (code, sig) => (code === RESTART ? run() : process.exit(code ?? (sig ? 1 : 0))));
+  };
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));
+  run();
+}
 const readBody = (req) => new Promise((res) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { res(JSON.parse(b || "{}")); } catch { res({}); } }); });
 const json = (res, obj) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
@@ -246,6 +307,8 @@ const handler = async (req, res) => {
   if (url.pathname === "/api/usage") return json(res, planUsage());
   if (url.pathname === "/api/preview" && req.method === "POST") return json(res, savePreview(await readBody(req)));
   if (url.pathname === "/api/preview") return json(res, previewInfo());
+  if (url.pathname === "/api/restart" && req.method === "GET") return json(res, { boot: BOOT });
+  if (url.pathname === "/api/restart" && req.method === "POST") return json(res, await restart(!!(await readBody(req)).force));
   if (url.pathname === "/api/repos/browse" && req.method === "POST") return json(res, { dir: browseDir() });
   if (url.pathname === "/api/repos/found") return json(res, found());
   if (url.pathname === "/api/repos/inspect") return json(res, inspect(url.searchParams.get("dir")));
@@ -271,9 +334,9 @@ const handler = async (req, res) => {
 // localhost too: browsers try "localhost" as ::1 first, and on Windows a
 // refused ::1 cost every new connection about 200ms before falling back.
 const hosts = process.env.CANNU_BIND_ADDRESS ? process.env.CANNU_BIND_ADDRESS.split(",").map((s) => s.trim()) : all.host ? [all.host].flat() : ["127.0.0.1", "::1"];
-for (const h of hosts) http.createServer(handler)
+for (const h of hosts) listeners.push(http.createServer(handler)
   .on("upgrade", (req, socket, head) => { const sub = subdomainOf(req); sub ? subdomainUpgrade(req, socket, head, sub).catch(() => socket.destroy()) : socket.destroy(); })
-  .on("error", (e) => console.log(`Couldn't listen on ${h}: ${e.code}`)).listen(PORT, h);
+  .on("error", (e) => console.log(`Couldn't listen on ${h}: ${e.code}`)).listen(PORT, h));
 // Previews by address get a listener of their own, on the same addresses.
 listenAddress(hosts);
 console.log(`Cannu on http://localhost:${PORT} for ${repos.map((r) => r.name).join(", ")}`);
