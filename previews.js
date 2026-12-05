@@ -234,6 +234,8 @@ export function listenAddress(hosts) {
     .listen(port, h));
   listening = port;
 }
+// For a restart: the new server.js listens on the same port.
+export const closeAddress = () => Promise.all(servers.map((s) => new Promise((res) => { s.close(() => res()); s.closeAllConnections(); })));
 
 // Runs first in every HTML page of an address preview. Absolute same-origin
 // URLs get the task's prefix in what can be patched: fetch, XHR, WebSocket,

@@ -407,7 +407,7 @@ export const refreshUsage = () => readUsage(true);
 // Only server.js and repo.js watch it: hook.js and launch.js import this file
 // too, and mustn't wait on a fetch. Checking the shared file is cheap, so
 // every 20s; the fetch itself is still once a minute.
-export function watchUsage() { readUsage(); setInterval(readUsage, 20e3); }
+export function watchUsage() { readUsage(); return setInterval(readUsage, 20e3); }
 export function planUsage() { return usageNow; }
 // How Claude words a turn cut off by a usage limit.
 export const LIMIT_HIT = /usage limit|hit your (\w+ )?limit|limit reached|limit · resets/i;

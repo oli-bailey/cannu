@@ -1111,6 +1111,10 @@
       <h3 class="sethead">Confirmations</h3>
       <label class="switch"><input type="checkbox" id="askDelete">Ask before deleting a task</label>
       <div class="hint" style="margin-top:-4px">Turned off by "Don't ask again" on Delete. Deleted tasks can be restored from Deleted either way.</div>
+      <h3 class="sethead">Backend</h3>
+      <div class="setrow"><div><b>Restart backend</b><div class="hint">Starts Cannu's server again from the code on disk, for every repo and browser. Agents, apps and terminals keep running.</div></div>
+        <button id="restartBtn">Restart</button></div>
+      <div class="msg" id="restartMsg" hidden></div>
     </div>
     </section>
     <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave" data-page="previews">Save</button><button class="primary" id="defaultsSave" data-page="defaults">Save</button></footer>
@@ -3824,6 +3828,29 @@ function showGeneral() {
   showMode(); placeThemeSeg();
   $("#askDelete").checked = !store.get("skipDeleteAsk", false);
 }
+// Restart backend: server.js starts again from disk (it checks the code parses
+// first). Busy agents are named and need a second yes. Then this waits for the
+// server to answer again and reloads the page, which may have changed too.
+function restartMsg(text, cls = "") { const m = $("#restartMsg"); m.hidden = !text; m.className = "msg " + cls; m.textContent = text; }
+$("#restartBtn").onclick = async () => {
+  const b = $("#restartBtn"); b.disabled = true; restartMsg("");
+  const post = (force) => fetch("/api/restart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ force }) }).then((r) => r.json());
+  let r;
+  try {
+    r = await post(false);
+    if (r.busy && await ask("Restart anyway?", r.msg, "Restart anyway")) r = await post(true);
+    if (!r.ok) { b.disabled = false; return restartMsg(r.busy ? "" : r.msg, "bad"); }
+  } catch { b.disabled = false; return restartMsg("Couldn't reach Cannu's server.", "bad"); }
+  restartMsg("Restarting…");
+  // The new server answers with a different boot time.
+  const until = Date.now() + 60e3;
+  while (Date.now() < until) {
+    await new Promise((res) => setTimeout(res, 500));
+    const boot = await fetch("/api/restart", { cache: "no-store" }).then((x) => x.json()).then((x) => x.boot).catch(() => 0);
+    if (boot && boot !== r.boot) return location.reload();
+  }
+  b.disabled = false; restartMsg("Cannu's server hasn't come back after a minute. Check its log, or start it again from a terminal.", "bad");
+};
 $("#setNav").addEventListener("click", (e) => { const b = e.target.closest("[data-page]"); if (b && b.dataset.page !== setPage) { pvWhy(); showSetPage(b.dataset.page); } });
 const notSaved = () => { defaultsDirty = true; dlgMsg("#defaultsMsg", "Not saved yet."); };
 $("#defaultsBody").addEventListener("input", notSaved);
