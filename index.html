@@ -3699,9 +3699,13 @@ function pvShow() {
   $("#pvAddressF").hidden = $("#pvPortF").hidden = !["auto", "address"].includes(m);
   $("#pvDomainF").hidden = !["auto", "subdomain"].includes(m);
   $("#pvAddress").placeholder = pvDefault(v);
-  $("#pvAddressHint").innerHTML = `Point it at port <b>${v.port}</b> on this machine, the way your proxy reaches Cannu on ${cannu}, keeping the Host header and with WebSockets on. Empty means ${esc(pvDefault(v))}.`;
+  // A proxy listens on 443 and forwards to the preview port, so the address the browser opens has no port.
+  let viaPort = false;
+  try { viaPort = !!v.address && new URL(v.address.includes("//") ? v.address : "http://" + v.address).port === String(v.port); } catch {}
+  $("#pvAddressHint").innerHTML = (viaPort ? `<span style="color:var(--bad)">Leave :${v.port} off if a proxy serves this address: the browser opens it on the proxy's port, and the proxy forwards to ${v.port}.</span> ` : "")
+    + `The address the browser opens. Your proxy forwards it to port <b>${v.port}</b> on this machine with <b>http</b> (Cannu doesn't speak https), the way it reaches Cannu on ${cannu}: Host header kept, WebSockets on, caching off. Empty means ${esc(pvDefault(v))}.`;
   const d = v.domain || "cannu.example.com", r = CUR || "repo";
-  $("#pvDomainHint").innerHTML = `Point <b>*.${esc(d)}</b> at port <b>${cannu}</b>, the same as Cannu, with a wildcard certificate for it and WebSockets on. A preview is then like <code>list-view--${esc(r)}.${esc(d)}</code>.`;
+  $("#pvDomainHint").innerHTML = `Point <b>*.${esc(d)}</b> at port <b>${cannu}</b> with <b>http</b>, the same as Cannu, with a wildcard certificate for it, WebSockets on and caching off. A preview is then like <code>list-view--${esc(r)}.${esc(d)}</code>.`;
   const ex = m === "subdomain" || (m === "auto" && v.domain && !v.address)
     ? [`*.${d} {\n  tls { dns <your DNS provider> }\n  reverse_proxy 127.0.0.1:${cannu}\n}`, `server_name *.${d};\nlocation / {\n  proxy_pass http://127.0.0.1:${cannu};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`]
     : ["address", "auto"].includes(m) ? [`${(v.address || "https://cannu-preview.example.com").replace(/^https?:\/\//, "")} {\n  reverse_proxy 127.0.0.1:${v.port}\n}`, `server_name ${(v.address || "cannu-preview.example.com").replace(/^https?:\/\//, "")};\nlocation / {\n  proxy_pass http://127.0.0.1:${v.port};\n  proxy_set_header Host $host;\n  proxy_set_header X-Forwarded-Proto $scheme;\n  proxy_http_version 1.1;\n  proxy_set_header Upgrade $http_upgrade;\n  proxy_set_header Connection "upgrade";\n}`] : null;
@@ -3737,7 +3741,14 @@ async function pvTest(v) {
     if (j.instance !== PV.instance) return [false, `Something answered at ${base}, but it isn't this Cannu.`];
     if (m === "address" && j.via !== "address") return [false, `${base} reaches Cannu's own port. Point it at port ${v.port}, the preview port, instead.`];
     return [true, m === "address" ? `${base} reaches this Cannu's previews.` : `*.${v.domain} reaches this Cannu.`];
-  } catch { return [false, `Couldn't reach ${base}. Check the proxy host and its certificate${m === "subdomain" ? " (a wildcard one for *." + v.domain + ")" : ""}.`]; }
+  } catch {
+    // Only Cannu's own answer is readable from here. An opaque request that
+    // still gets through means something is there (a proxy's 502 page, most
+    // likely) but Cannu isn't behind it.
+    const there = await fetch(base + "/__cannu/ping", { mode: "no-cors", cache: "no-store" }).then(() => true, () => false);
+    if (there) return [false, `${base} answers, but Cannu isn't behind it. Check the proxy host forwards with http, not https, to port ${m === "address" ? v.port : PV.cannuPort}.`];
+    return [false, `Couldn't reach ${base}. Check its DNS name, the proxy host and its certificate${m === "subdomain" ? " (a wildcard one for *." + v.domain + ")" : ""}.`];
+  }
 }
 $("#pvTest").onclick = async () => {
   $("#pvTestMsg").className = "hint"; $("#pvTestMsg").textContent = "Testing…";
