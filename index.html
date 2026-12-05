@@ -441,12 +441,14 @@
   .setpage { display:flex; flex-direction:column; flex:1; min-height:0; }
   .setpage[hidden], .setdlg footer [hidden] { display:none; }
   .setpage .body { flex:1; align-content:start; }
-  /* Notifications: the Previews rows, with the bell each mode shows. */
-  .nmodes label { grid-template-columns:auto auto 1fr; }
-  .nmodes input { grid-row:span 2; }
-  .nmodes .nicon { grid-row:span 2; align-self:start; color:var(--fg); }
-  .nmodes .nicon svg.i { width:16px; height:16px; }
-  .nmodes .hint { grid-column:3; }
+  /* Notifications: the Previews rows, with each mode's bell standing in for the radio circle. */
+  .nmodes label { position:relative; }
+  .nmodes input { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
+  .nmodes .nicon { grid-row:span 2; align-self:center; display:grid; place-items:center; width:18px; height:18px; border-radius:5px; color:var(--mute); transition:color .15s ease; }
+  .nmodes label:hover .nicon, .nmodes input:checked + .nicon { color:var(--fg); }
+  .nmodes input:focus-visible + .nicon { outline:2px solid var(--work); outline-offset:2px; }
+  .nmodes .nicon svg.i { width:18px; height:18px; }
+  @media (prefers-reduced-motion: reduce) { .nmodes .nicon { transition:none; } }
   /* A setting on one line: its name and hint on the left, the control on the right. */
   .setrow { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   .setrow b { font-weight:600; font-size:13.5px; } .setrow .hint { margin:2px 0 0; }
