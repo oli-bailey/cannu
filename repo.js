@@ -539,13 +539,27 @@ function turnStat(dir, from, to) {
 
 const SHA = /^[0-9a-f]{40}$/;
 const gitBig = (cwd, ...args) => new Promise((resolve) => execFile("git", ["-c", "core.quotepath=false", ...args], { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 256 << 20 }, (e, out) => resolve(e ? null : out)));
+// A merged task's branch is part of main, so the merge base is its own tip and
+// the diff would be empty. Its start is where the branch left main before its
+// first merge: the parents of the oldest "Merge <branch>" commit on main that
+// brought in part of the branch. "" when there's none (merged by hand, say).
+function mergedFrom(f) {
+  const log = tryGit(APP, "log", "--merges", "--first-parent", "--reverse", "--fixed-strings", `--grep=Merge ${f.branch}:`, "--format=%P", MAIN);
+  for (const line of (log.ok ? log.out : "").split("\n").filter(Boolean)) {
+    const [p1, p2] = line.split(" ");
+    if (p2 && tryGit(APP, "merge-base", "--is-ancestor", p2, f.branch).ok) { const b = tryGit(APP, "merge-base", p1, p2); return b.ok ? b.out : ""; }
+  }
+  return "";
+}
+
 // What a turn changed (from and to are its trees), or with neither, the whole
 // task: everything since the branch left main, uncommitted work included,
-// which is what Check and merge would ship plus what isn't committed yet.
+// which is what Check and merge would ship plus what isn't committed yet. A
+// merged task counts from before its first merge, so what it shipped shows too.
 async function diff(f, from, to) {
   let uncommitted = new Set();
   if (!from) {
-    from = tryGit(f.dir, "merge-base", MAIN, "HEAD").out;
+    from = (f.merged && mergedFrom(f)) || tryGit(f.dir, "merge-base", MAIN, "HEAD").out;
     to = snapshot(f.dir);
     if (!SHA.test(from) || !to) return { ok: false, msg: "Couldn't read the task's folder with git." };
     uncommitted = new Set((await gitBig(f.dir, "diff", "--name-only", "--no-renames", "HEAD", to) || "").split("\n").filter(Boolean));
