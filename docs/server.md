@@ -24,7 +24,7 @@
 Preview on a card opens that task's own copy of the app. On a laptop, or on a
 server you open at `host:4000` (over Tailscale or a LAN), it goes straight to
 the task's port. Behind a reverse proxy there's no port to go to, so the first
-Preview opens the Previews popup (also under the repo menu). It has three
+Preview opens Settings at its Previews page (also under the Settings button). It has three
 ways, each with a Test button:
 
 - **One preview address**: one more proxy host, such as
