@@ -95,6 +95,10 @@ function browseDir() {
 const gitIn = (dir, ...args) => { try { return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim(); } catch { return ""; } };
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
 
+// SQLite databases in data/, which a preview would otherwise start without.
+// repo.js copies these with VACUUM INTO, so a live one copies safely.
+const sqliteFiles = (dir) => { try { return fs.readdirSync(path.join(dir, "data")).filter((n) => /\.(db|sqlite3?)$/.test(n) && fs.statSync(path.join(dir, "data", n)).isFile()).sort().map((n) => `data/${n}`); } catch { return []; } };
+
 // What Add repo shows for a folder: its cannu.json if it has one, otherwise a
 // guess from what's in it, for the person to check before saving.
 function inspect(dir) {
@@ -114,7 +118,7 @@ function inspect(dir) {
   return { ok: true, ...base, config: {
     main: gitIn(dir, "symbolic-ref", "--short", "HEAD") || "main",
     setup: [...(runner ? ["mise trust -q mise.toml"] : []), ...(install ? [runner + install] : [])],
-    copy: has(".env") ? [".env"] : [],
+    copy: [...(has(".env") ? [".env"] : []), ...sqliteFiles(dir)],
     app: scripts.start ? run("start") : scripts.dev ? run("dev") : has("server.js") ? "node server.js" : "",
     seed: [],
     check: scripts.check ? run("check") : scripts.test ? run("test") : "",
@@ -168,6 +172,25 @@ function addRepo(dir, wanted, settings) {
   repos.push(r);
   start(r);
   return { ok: true, name, msg: `Added ${name}.${note}` };
+}
+
+// Repo settings: the same form as Add repo, for one already listed. Copy,
+// setup and seed are read when a task's folder is made, so they apply to new
+// tasks only. Main and commitNotes are read once when its repo.js starts, so
+// a change to those restarts it, unless an agent is mid-turn.
+async function saveRepoSettings(dir, settings) {
+  dir = cleanDir(dir);
+  const r = repos.find((x) => same(x.dir, dir));
+  if (!r) return { ok: false, msg: "That repo isn't listed." };
+  if (!settings || typeof settings !== "object") return { ok: false, msg: "Nothing to save." };
+  const note = writeRepoConfig(dir, Object.fromEntries(FORM.filter((k) => k in settings).map((k) => [k, settings[k]])));
+  if (!note) return { ok: true, msg: "Nothing changed." };
+  let later = "";
+  if (("main" in settings || "commitNotes" in settings) && kids.has(r.name)) {
+    if ((await features(r)).some(busyFeature)) later = " The main branch and notes setting take effect when its board next restarts, since an agent is working now.";
+    else kids.get(r.name).proc.kill(); // start()'s exit handler brings it back
+  }
+  return { ok: true, msg: note.trim() + later };
 }
 
 const features = (r) => fetch(`http://127.0.0.1:${r.port}/api/features`).then((x) => x.json()).catch(() => []);
@@ -313,6 +336,10 @@ const handler = async (req, res) => {
   if (url.pathname === "/api/repos/found") return json(res, found());
   if (url.pathname === "/api/repos/inspect") return json(res, inspect(url.searchParams.get("dir")));
   if (url.pathname === "/api/repos/remove" && req.method === "POST") return json(res, await removeRepo((await readBody(req)).name));
+  if (url.pathname === "/api/repos/settings" && req.method === "POST") {
+    const b = await readBody(req);
+    return json(res, await saveRepoSettings(b.dir, b.settings));
+  }
   if (url.pathname === "/api/repos" && req.method === "POST") {
     const b = await readBody(req);
     return json(res, addRepo(b.dir, b.name, b.settings));

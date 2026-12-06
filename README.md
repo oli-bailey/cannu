@@ -74,11 +74,22 @@ determined agent, so use an OS sandbox if you need a real wall.
 
 ## Configure a repo
 
-Almost everything about how Cannu works on a repo can be changed in the UI:
-the **Add repo** popup for the main branch, setup, app and check commands, and
-**Settings → Agent defaults** for the model, system prompt and permissions. Only the
-notes folder (`notes`) is set by editing `cannu.json`. Saving writes `cannu.json` to the
-repo's root and commits it on main, so the settings travel with the repo.
+How Cannu works on a repo is set in the UI. The main branch, setup, copy, app,
+seed and check commands, and whether task notes are committed, are first set in
+the **Add repo** popup. After that, change them in **Settings → Repo**, the same
+form for the repo whose board is shown. Model, system prompt and permissions are
+under **Settings → Agent defaults**. Only the notes
+folder (`notes`) needs a hand edit of `cannu.json`. Saving writes `cannu.json` to
+the repo's root and commits it on main, so the settings travel with the repo.
+
+Copy and setup run when a task's folder is made, so a change applies to new
+tasks. Existing tasks keep the files and packages they already have.
+
+When adding a repo with no `cannu.json`, Cannu guesses the settings from what's
+in the folder: the package manager's install command, the start or dev script,
+the check or test script, and `.env` plus any SQLite files in `data/` to copy.
+SQLite files are copied with `VACUUM INTO`, so a database in use copies safely.
+
 Every key is optional, and only what differs from the defaults is saved:
 
 ```json
