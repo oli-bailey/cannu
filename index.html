@@ -452,12 +452,11 @@
   .nicon .nbell { transform-box:view-box; transform-origin:12px 2px; }
   .nicon .nclap { transform-box:view-box; }
   .nicon .nstrike, .nicon .nwave { stroke-dasharray:1; stroke-dashoffset:0; }
-  .nmodes input:checked + .n-silent .nbell { opacity:.45; }
   .nicon.play .nbell { animation:nring .6s ease-out; }
   .nicon.play .nclap { animation:nclap .6s ease-out; }
   .nicon.n-select.play .nbell { animation-duration:.75s; } .nicon.n-select.play .nclap { animation-duration:.75s; }
-  /* Off: two full swings, then once the strike starts (.2s) the ring dies out fast and the bell mutes. */
-  .nicon.n-silent.play .nbell { animation:nringoff .45s ease-out, ndull .15s .2s ease-out both; }
+  /* Off: two full swings, then once the strike starts (.2s) the ring dies out fast. */
+  .nicon.n-silent.play .nbell { animation:nringoff .45s ease-out; }
   .nicon.n-silent.play .nclap { animation:nclapoff .45s ease-out; }
   .nicon.n-silent.play .nstrike { animation:ndraw .35s .2s cubic-bezier(.4,0,.2,1) both; }
   /* Every task: each wave draws out as the bell swings to its side, and flares again on later swings that way. Timed to nring's keyframes. */
@@ -468,7 +467,6 @@
   @keyframes nclap { 0% { transform:translateX(0); } 20% { transform:translateX(-1.4px); } 38% { transform:translateX(1.3px); } 56% { transform:translateX(-.8px); } 74% { transform:translateX(.4px); } 100% { transform:translateX(0); } }
   @keyframes nringoff { 0% { transform:rotate(0); } 20% { transform:rotate(18deg); } 44% { transform:rotate(-15deg); } 62% { transform:rotate(4deg); } 80% { transform:rotate(-1deg); } 100% { transform:rotate(0); } }
   @keyframes nclapoff { 0% { transform:translateX(0); } 24% { transform:translateX(-1.4px); } 48% { transform:translateX(1.3px); } 66% { transform:translateX(-.3px); } 100% { transform:translateX(0); } }
-  @keyframes ndull { from { opacity:1; } to { opacity:.45; } }
   @keyframes ndraw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
   @keyframes nwaveL { 0%, 6% { stroke-dashoffset:1; opacity:0; } 15% { stroke-dashoffset:0; opacity:1; } 38% { opacity:.45; } 50% { opacity:1; } 68% { opacity:.6; } 84%, 100% { stroke-dashoffset:0; opacity:1; } }
   @keyframes nwaveR { 0%, 22% { stroke-dashoffset:1; opacity:0; } 32% { stroke-dashoffset:0; opacity:1; } 56% { opacity:.45; } 68% { opacity:1; } 84% { opacity:.6; } 100% { stroke-dashoffset:0; opacity:1; } }
