@@ -650,7 +650,6 @@
   .repomenu button.trash { width:30px; height:30px; flex:none; padding:0; justify-content:center; color:var(--mute); }
   .repomenu button.trash:hover, .repomenu button.trash:focus-visible { color:var(--bad); }
   .repomenu button.trash svg { width:15px; height:15px; fill:currentColor; }
-  #repoNameIn[readonly] { color:var(--mute); }
   /* Start agent ▾: the black button and a narrow ▾ joined into one. Its menu
      is a .repomenu (the sort and repo menus' look) that opens upward, since
      these buttons sit at the bottom of a card or popup. After .repomenu, so these win. */
@@ -4157,7 +4156,7 @@ async function inspectDir() {
 function repoSetFor(repo) {
   editing = repo || null; repoDirty = false;
   (editing ? $("#repoSetHome") : $("#repoDlg .body")).append($("#repoSet"));
-  $("#repoNameIn").readOnly = !!editing;
+  $("#repoNameIn").closest(".field").hidden = !!editing; // the page header names it; renaming a listed repo isn't supported
   $("#repoDir").value = editing?.dir || ""; $("#repoNameIn").value = editing?.name || ""; dlgMsg(repoMsg(), ""); fieldErr($("#repoDir"), "");
   nameTouched = !!editing; loaded = null; $("#repoSet").hidden = true;
 }
