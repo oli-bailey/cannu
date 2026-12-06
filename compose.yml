@@ -7,6 +7,10 @@ services:
     build: .
     container_name: cannu
     restart: unless-stopped
+    # tini as PID 1, so tasks' apps and agent turns that outlive the repo.js
+    # that started them are reaped when they exit. Cannu as PID 1 never would,
+    # and each one stays a zombie holding a PID until the container restarts.
+    init: true
     # Your user ID (`id -u`:`id -g`), so files Cannu writes in your home are yours.
     user: "1000:1000"
     # Host networking so each task's app port (8100 and up) is reachable for
