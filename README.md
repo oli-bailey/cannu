@@ -76,9 +76,9 @@ determined agent, so use an OS sandbox if you need a real wall.
 
 How Cannu works on a repo is set in the UI. The main branch, setup, copy, app,
 seed and check commands, and whether task notes are committed, are first set in
-the **Add repo** popup. For a repo that's already listed, open the repo dropdown
-and click the gear beside it: **Repo settings** is the same form. Model, system
-prompt and permissions are under **Settings → Agent defaults**. Only the notes
+the **Add repo** popup. After that, change them in **Settings → Repo**, the same
+form for the repo whose board is shown. Model, system prompt and permissions are
+under **Settings → Agent defaults**. Only the notes
 folder (`notes`) needs a hand edit of `cannu.json`. Saving writes `cannu.json` to
 the repo's root and commits it on main, so the settings travel with the repo.
 

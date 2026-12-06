@@ -650,9 +650,6 @@
   .repomenu button.trash { width:30px; height:30px; flex:none; padding:0; justify-content:center; color:var(--mute); }
   .repomenu button.trash:hover, .repomenu button.trash:focus-visible { color:var(--bad); }
   .repomenu button.trash svg { width:15px; height:15px; fill:currentColor; }
-  /* The gear beside it opens Repo settings. */
-  .repomenu button.trash.gear:hover, .repomenu button.trash.gear:focus-visible { color:var(--fg); }
-  .repomenu button.trash.gear svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
   #repoNameIn[readonly] { color:var(--mute); }
   /* Start agent ▾: the black button and a narrow ▾ joined into one. Its menu
      is a .repomenu (the sort and repo menus' look) that opens upward, since
@@ -701,6 +698,9 @@
   @keyframes rise { from { opacity:0; transform:translateY(10px); } }
   @media (prefers-reduced-motion: reduce) { .reposet > * { animation:none; } }
   .reposet h3 { margin:0; font-size:14px; }
+  /* In Settings → Repo the page's own header says what it is. */
+  #repoSetHome .reposet { border-top:0; padding-top:0; }
+  #repoSetHome .reposet > h3 { display:none; }
   .reposet .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   @media (max-width:560px) { .reposet .two { grid-template-columns:1fr; } }
   .reposet textarea { min-height:0; }
@@ -1043,9 +1043,9 @@
 
 <dialog class="modal" id="repoDlg">
   <div class="panel">
-    <header><h2 id="repoDlgTitle">Add a repo</h2><div class="hint" id="repoDlgHint"></div></header>
+    <header><h2>Add a repo</h2><div class="hint">Cannu runs agents on it from a board of its own. A <code>cannu.json</code> in the repo says how to set it up, run and check it; without one it uses the defaults.</div></header>
     <div class="body">
-      <div class="field" id="dirField"><label for="repoDir">Folder</label><div class="inwrap"><input type="text" id="repoDir" placeholder="C:\Users\you\github\my-project"><button type="button" id="repoBrowse" class="inbtn" title="Choose a folder in your file explorer" aria-label="Browse for a folder"><svg viewBox="0 0 512 512" width="16" height="16" fill="currentColor"><path d="M0 90Q0 58 32 58H155Q172 58 182 72L212 118H400Q431 118 431 150V188H110Q88 188 78 208L0 360Z"/><path d="M118 218H478Q520 218 500 262L430 430Q420 455 390 455H40Q0 455 20 412L88 244Q98 218 118 218Z"/></svg></button></div></div>
+      <div class="field"><label for="repoDir">Folder</label><div class="inwrap"><input type="text" id="repoDir" placeholder="C:\Users\you\github\my-project"><button type="button" id="repoBrowse" class="inbtn" title="Choose a folder in your file explorer" aria-label="Browse for a folder"><svg viewBox="0 0 512 512" width="16" height="16" fill="currentColor"><path d="M0 90Q0 58 32 58H155Q172 58 182 72L212 118H400Q431 118 431 150V188H110Q88 188 78 208L0 360Z"/><path d="M118 218H478Q520 218 500 262L430 430Q420 455 390 455H40Q0 455 20 412L88 244Q98 218 118 218Z"/></svg></button></div></div>
       <div class="field" id="foundField"><label>Suggested</label><div class="found" id="found"><div class="hint">Looking…</div></div></div>
       <div class="reposet" id="repoSet" hidden>
         <div class="field"><label for="repoNameIn">Name</label><input type="text" id="repoNameIn" placeholder="From the folder's name"><div class="hint">Shown in the dropdown and in the board's address.</div></div>
@@ -1074,6 +1074,7 @@
       <h2>Settings</h2>
       <button data-page="general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>General</button><div class="setsub" data-sub="general"><div></div></div>
       <button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18"/></svg>Previews</button><div class="setsub" data-sub="previews"><div></div></div>
+      <button data-page="repo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5Q3 5 5.5 5H9l2 2.5h7.5Q21 7.5 21 10v7.5Q21 20 18.5 20h-13Q3 20 3 17.5Z"/></svg>Repo</button><div class="setsub" data-sub="repo"><div></div></div>
       <button data-page="defaults"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Agent defaults</button><div class="setsub" data-sub="defaults"><div></div></div>
     </nav>
     <div class="setmain">
@@ -1091,6 +1092,12 @@
       <div class="pvtest"><button id="pvTest">Test</button><span class="hint" id="pvTestMsg"></span></div>
     </div>
     <div class="dmsg" id="pvMsg"></div>
+    </section>
+    <!-- The form is Add a repo's #repoSet, moved here while this page is shown (repoSetFor). -->
+    <section class="setpage" data-page="repo" hidden>
+    <header><h2>Repo</h2><div class="hint" id="repoPageHint"></div></header>
+    <div class="body" id="repoSetHome"></div>
+    <div class="dmsg" id="repoSetMsg"></div>
     </section>
     <section class="setpage" data-page="defaults" hidden>
     <header><h2>Agent defaults</h2><div class="hint">What every task's agent is given. Saved under <code>agent</code> in the repo's <code>cannu.json</code> and committed on main. Agents that already started get changes from their next run.</div></header>
@@ -1121,7 +1128,7 @@
       <div class="msg" id="restartMsg" hidden></div>
     </div>
     </section>
-    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave" data-page="previews">Save</button><button class="primary" id="defaultsSave" data-page="defaults">Save</button></footer>
+    <footer class="row"><button data-close>Close</button><span class="grow" style="min-width:0"></span><button class="primary" id="pvSave" data-page="previews">Save</button><button class="primary" id="repoSave" data-page="repo">Save</button><button class="primary" id="defaultsSave" data-page="defaults">Save</button></footer>
     </div>
     </div>
   </div>
@@ -3771,6 +3778,7 @@ function showSetPage(page) {
   for (const s of document.querySelectorAll("#setNav .setsub")) s.classList.toggle("open", s.dataset.sub === page);
   if (page === "previews") pvFill();
   if (page === "defaults") showDefaults();
+  if (page === "repo") showRepoPage();
   if (page === "general") showGeneral();
   fillSub(page);
 }
@@ -4083,15 +4091,13 @@ function pickRepo(name) {
 // The dropdown: every repo (a tick on the shown one), then Add repo.
 const BIN = `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM5 9h14l-1 11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>`;
-const GEAR = $("#settingsOpen svg").outerHTML;
-const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small></button><button class="trash gear" data-setrepo="${esc(r.name)}" aria-label="${esc(r.name)} settings" title="Repo settings">${GEAR}</button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
+const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small></button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
     + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button>`);
 $("#welcomeAdd").onclick = openAddRepo;
 $("#repoMenu").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   repoMenu(false);
   if (b.dataset.rmrepo) return removeRepo(b.dataset.rmrepo);
-  if (b.dataset.setrepo) return openRepoSettings(b.dataset.setrepo);
   if (b.dataset.addrepo != null) return openAddRepo();
   if (b.dataset.repo !== CUR) pickRepo(b.dataset.repo);
 });
@@ -4109,9 +4115,11 @@ async function removeRepo(name) {
 // name and how to work on it: its own cannu.json, or Cannu's guess.
 const plain = (t) => String(t).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
 const lines = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
-// The same dialog is Repo settings for a listed repo (editing is that repo):
-// no folder box or suggestions, the name fixed, and Save instead of Add.
-let nameTouched = false, loaded = null, inspectTimer = 0, editing = null;
+// One form (#repoSet) for both Add a repo and Settings → Repo: it's moved into
+// whichever is showing. editing is the listed repo it's showing in Settings
+// (no folder box, the name fixed, saved with the page's Save), null in Add.
+let nameTouched = false, loaded = null, inspectTimer = 0, editing = null, repoDirty = false;
+const repoMsg = () => editing ? "#repoSetMsg" : "#repoMsg";
 function formValues() {
   return { main: $("#cMain").value.trim() || "main", setup: lines("#cSetup"), copy: lines("#cCopy"), app: $("#cApp").value.trim(), seed: lines("#cSeed"), check: $("#cCheck").value.trim(), commitNotes: $("#cNotes").checked };
 }
@@ -4120,52 +4128,59 @@ function fillForm(c) {
   $("#cSetup").value = (c.setup || []).join("\n"); $("#cCopy").value = (c.copy || []).join("\n"); $("#cSeed").value = (c.seed || []).join("\n");
   $("#cApp").value = c.app || ""; $("#cCheck").value = c.check || ""; $("#cNotes").checked = c.commitNotes !== false;
 }
+// Only what's new or changed goes into cannu.json, so an existing one isn't rewritten for nothing.
+function changedSettings() {
+  if (!loaded) return undefined;
+  const now = formValues();
+  return loaded.has ? Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loaded.values[k]))) : now;
+}
 async function inspectDir() {
   const dir = $("#repoDir").value.trim();
   for (const x of $("#found").querySelectorAll("button")) x.classList.toggle("on", x.dataset.dir === dir);
   if (!dir) { $("#repoSet").hidden = true; loaded = null; return; }
   const r = await fetch("/api/repos/inspect?dir=" + encodeURIComponent(dir)).then((x) => x.json()).catch(() => ({ ok: false }));
   if ($("#repoDir").value.trim() !== dir) return; // typed on since
-  if (!r.ok && editing) { $("#repoSet").hidden = true; loaded = null; dlgMsg("#repoMsg", r.msg || "Cannu couldn't read that folder.", "bad"); return; }
+  if (!r.ok && editing) { $("#repoSet").hidden = true; loaded = null; dlgMsg(repoMsg(), r.msg || "Cannu couldn't read that folder.", "bad"); return; }
   if (!r.ok) { $("#repoSet").hidden = true; loaded = null; dlgMsg("#repoMsg", ""); fieldErr($("#repoDir"), r.msg || "Cannu couldn't read that folder."); return; }
   fieldErr($("#repoDir"), "");
-  if (editing) dlgMsg("#repoMsg", "");
-  else dlgMsg("#repoMsg", r.listed ? `That repo is already listed. Change its settings with the gear beside it in the repo dropdown.` : r.warn || "", r.warn && !r.listed ? "warn" : "");
+  if (editing) dlgMsg(repoMsg(), "");
+  else dlgMsg("#repoMsg", r.listed ? "That repo is already listed. Change its settings in Settings → Repo while its board is shown." : r.warn || "", r.warn && !r.listed ? "warn" : "");
   if (!nameTouched) $("#repoNameIn").value = r.name;
   // A listed repo without cannu.json runs on the defaults, so show those, not a guess.
   fillForm(editing && !r.hasConfig ? {} : r.config); loaded = { has: r.hasConfig || !!editing, values: formValues() };
-  const later = " Changes apply to new tasks: copy and setup run when a task's folder is made, so existing tasks keep what they have.";
-  $("#repoSetHint").innerHTML = editing ? (r.hasConfig ? "From the repo's <code>cannu.json</code>. What you change is saved back to it and committed on its main branch." : "No <code>cannu.json</code> in the repo yet, so these are the defaults. Saving a change creates it and commits it on its main branch.") + later
+  $("#repoSetHint").innerHTML = editing ? (r.hasConfig ? "From the repo's <code>cannu.json</code>. What you change is saved back to it and committed on its main branch." : "No <code>cannu.json</code> in the repo yet, so these are the defaults. Saving a change creates it and commits it on its main branch.")
     : r.hasConfig ? "From the repo's <code>cannu.json</code>. Anything you change is saved back to it and committed."
     : "Cannu's guess from what's in the repo, so check it. Saved as <code>cannu.json</code> in the repo and committed on its main branch.";
   $("#repoSet").hidden = false;
 }
-// What's shared between Add and Edit: an empty form in the right mode.
-function resetRepoDlg(repo) {
-  editing = repo || null;
-  $("#repoDlgTitle").textContent = editing ? `${editing.name} settings` : "Add a repo";
-  $("#repoDlgHint").innerHTML = editing ? `How Cannu sets up, runs and checks <code>${esc(editing.dir)}</code>.`
-    : "Cannu runs agents on it from a board of its own. A <code>cannu.json</code> in the repo says how to set it up, run and check it; without one it uses the defaults.";
-  $("#repoAdd").textContent = editing ? "Save" : "Add repo";
-  $("#dirField").hidden = !!editing; $("#foundField").hidden = !!editing;
+// Moves the form to Add a repo (repo null) or Settings → Repo, empty and in that mode.
+function repoSetFor(repo) {
+  editing = repo || null; repoDirty = false;
+  (editing ? $("#repoSetHome") : $("#repoDlg .body")).append($("#repoSet"));
   $("#repoNameIn").readOnly = !!editing;
-  $("#repoDir").value = editing?.dir || ""; $("#repoNameIn").value = editing?.name || ""; dlgMsg("#repoMsg", ""); fieldErr($("#repoDir"), "");
+  $("#repoDir").value = editing?.dir || ""; $("#repoNameIn").value = editing?.name || ""; dlgMsg(repoMsg(), ""); fieldErr($("#repoDir"), "");
   nameTouched = !!editing; loaded = null; $("#repoSet").hidden = true;
 }
-async function openRepoSettings(name) {
-  const repo = REPOS.find((r) => r.name === name); if (!repo) return;
-  resetRepoDlg(repo);
-  dlgMsg("#repoMsg", "Loading…");
-  openModal($("#repoDlg"));
+// Settings → Repo: the repo whose board is shown, like Agent defaults. Kept as
+// typed if you come back to it unsaved.
+async function showRepoPage() {
+  const repo = REPOS.find((r) => r.name === CUR);
+  $("#repoPageHint").innerHTML = repo ? `How Cannu sets up, runs and checks <b>${esc(repo.name)}</b>, the repo this board shows. Changes apply to new tasks: copy and setup run when a task's folder is made, so existing tasks keep what they have.` : "";
+  $("#repoSave").disabled = !repo;
+  if (repo && editing?.name === repo.name && repoDirty && $("#repoSetHome").contains($("#repoSet"))) return;
+  repoSetFor(repo);
+  if (!repo) { dlgMsg("#repoSetMsg", "No repo is listed yet. Add one from the repo dropdown."); return; }
+  dlgMsg("#repoSetMsg", "Loading…");
   await inspectDir();
 }
+$("#repoSet").addEventListener("input", () => { if (editing && loaded) { repoDirty = true; dlgMsg("#repoSetMsg", "Not saved yet."); } });
 async function openAddRepo() {
-  resetRepoDlg(null);
-  $("#found").innerHTML = `<div class="hint">Looking…</div>`;
+  repoSetFor(null);
+  $("#found").innerHTML = `<div class="hint">Looking…</div>`; $("#foundField").hidden = false;
   openModal($("#repoDlg"));
   const list = await fetch("/api/repos/found").then((r) => r.json()).catch(() => []);
   $("#found").innerHTML = list.map((r) => `<button data-dir="${esc(r.dir)}">${esc(r.name)}<small>${esc(r.dir)}</small></button>`).join("");
-  if (!editing) $("#foundField").hidden = !list.length; // nothing found: just the folder box
+  $("#foundField").hidden = !list.length; // nothing found: just the folder box
 }
 $("#found").addEventListener("click", (e) => {
   const b = e.target.closest("[data-dir]"); if (!b) return;
@@ -4182,13 +4197,7 @@ $("#repoNameIn").addEventListener("input", () => { nameTouched = $("#repoNameIn"
 $("#repoAdd").onclick = async () => {
   const dir = $("#repoDir").value.trim();
   if (!dir) { fieldErr($("#repoDir"), "Pick a repo or type its folder."); $("#repoDir").focus(); return; }
-  // Only what's new or changed goes into cannu.json, so an existing one isn't rewritten for nothing.
-  let settings;
-  if (loaded) {
-    const now = formValues();
-    settings = loaded.has ? Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loaded.values[k]))) : now;
-  }
-  if (editing) return saveRepoSettings(dir, settings);
+  const settings = changedSettings();
   dlgMsg("#repoMsg", "Adding…"); $("#repoAdd").disabled = true;
   const r = await fetch("/api/repos", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir, name: plain($("#repoNameIn").value.trim()), settings }) }).then((x) => x.json()).catch(() => ({ msg: "Couldn't reach Cannu." }));
   $("#repoAdd").disabled = false;
@@ -4199,18 +4208,19 @@ $("#repoAdd").onclick = async () => {
   pickRepo(r.name);
   if (r.msg.includes("cannu.json")) setTimeout(() => ask(`Added ${r.name}`, r.msg, "OK"), 250);
 };
-// Repo settings' Save: only the changed fields, written by writeRepoConfig.
-// The dialog stays open with what it did, so "couldn't commit" isn't missed.
-async function saveRepoSettings(dir, settings) {
-  if (!loaded) return;
-  if (!Object.keys(settings).length) { dlgMsg("#repoMsg", "Nothing changed."); return; }
-  dlgMsg("#repoMsg", "Saving…"); $("#repoAdd").disabled = true;
-  const r = await fetch("/api/repos/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir, settings }) }).then((x) => x.json()).catch(() => ({ msg: "Couldn't reach Cannu." }));
-  $("#repoAdd").disabled = false;
-  if (!r.ok) { dlgMsg("#repoMsg", r.msg, "bad"); return; }
-  loaded = { has: true, values: formValues() }; // the next Save diffs against what's saved now
-  dlgMsg("#repoMsg", r.msg, /couldn't|not committed/.test(r.msg) ? "warn" : "");
-}
+// Settings → Repo's Save: only the changed fields, written by writeRepoConfig,
+// which says whether it committed; shown in the page's message.
+$("#repoSave").onclick = async () => {
+  if (!editing || !loaded) return;
+  const settings = changedSettings();
+  if (!Object.keys(settings).length) { repoDirty = false; dlgMsg("#repoSetMsg", "Nothing changed."); return; }
+  dlgMsg("#repoSetMsg", "Saving…"); $("#repoSave").disabled = true;
+  const r = await fetch("/api/repos/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir: editing.dir, settings }) }).then((x) => x.json()).catch(() => ({ msg: "Couldn't reach Cannu." }));
+  $("#repoSave").disabled = false;
+  if (!r.ok) { dlgMsg("#repoSetMsg", r.msg, "bad"); return; }
+  loaded = { has: true, values: formValues() }; repoDirty = false; // the next Save diffs against what's saved now
+  dlgMsg("#repoSetMsg", r.msg, /couldn't|not committed/.test(r.msg) ? "warn" : "");
+};
 addEventListener("hashchange", () => { const n = decodeURIComponent(location.hash.slice(1)); if (n && n !== CUR) pickRepo(n); });
 fetch("/api/repos").then((r) => r.json()).then((list) => { REPOS = /[?&]norepo\b/.test(location.search) ? [] : list; pickRepo(CUR); }); // ?norepo previews the empty screen
 setInterval(refresh, 2000);
