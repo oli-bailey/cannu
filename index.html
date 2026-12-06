@@ -444,8 +444,9 @@
   /* Notifications: the Previews rows, with each mode's bell standing in for the radio circle. */
   .nmodes label { position:relative; }
   .nmodes input { position:absolute; opacity:0; width:1px; height:1px; margin:0; pointer-events:none; }
-  .nmodes .nicon { grid-row:span 2; align-self:center; display:grid; place-items:center; width:18px; height:18px; border-radius:5px; color:var(--fg); opacity:.72; transition:opacity .15s ease; }
-  .nmodes label:hover .nicon, .nmodes input:checked + .nicon { opacity:1; }
+  .nmodes .nicon { grid-row:span 2; align-self:center; display:grid; place-items:center; width:18px; height:18px; border-radius:5px; color:var(--fg); opacity:.3; transition:opacity .15s ease; }
+  .nmodes label:hover .nicon { opacity:.55; }
+  .nmodes input:checked + .nicon { opacity:1; }
   .nmodes input:focus-visible + .nicon { outline:2px solid var(--work); outline-offset:2px; }
   .nmodes .nicon svg.i { width:18px; height:18px; overflow:visible; }
   /* Each bell's parts. Picking a mode plays its bell: it rings, then Off dulls while the strike draws down across it, Every task sends out its waves. */
@@ -456,14 +457,18 @@
   .nicon.play .nbell { animation:nring .6s ease-out; }
   .nicon.play .nclap { animation:nclap .6s ease-out; }
   .nicon.n-select.play .nbell { animation-duration:.75s; } .nicon.n-select.play .nclap { animation-duration:.75s; }
-  .nicon.n-silent.play .nbell { animation:nring .5s ease-out, ndull .35s .5s ease-in both; }
-  .nicon.n-silent.play .nstrike { animation:ndraw .35s .5s cubic-bezier(.4,0,.2,1) both; }
-  .nicon.n-all.play .nwave { animation:nwave .7s .12s ease-out both; }
+  .nicon.n-silent.play .nbell { animation:nring .6s ease-out, ndull .35s .2s ease-in both; }
+  .nicon.n-silent.play .nstrike { animation:ndraw .35s .2s cubic-bezier(.4,0,.2,1) both; }
+  /* Every task: each wave draws out as the bell swings to its side, and flares again on later swings that way. Timed to nring's keyframes. */
+  .nicon.n-all.play .nbell, .nicon.n-all.play .nclap { animation-duration:.9s; }
+  .nicon.n-all.play .nwave { animation:nwaveL .9s both; }
+  .nicon.n-all.play .nwave + .nwave { animation-name:nwaveR; }
   @keyframes nring { 0% { transform:rotate(0); } 15% { transform:rotate(18deg); } 32% { transform:rotate(-15deg); } 50% { transform:rotate(10deg); } 68% { transform:rotate(-6deg); } 84% { transform:rotate(2deg); } 100% { transform:rotate(0); } }
   @keyframes nclap { 0% { transform:translateX(0); } 20% { transform:translateX(-1.4px); } 38% { transform:translateX(1.3px); } 56% { transform:translateX(-.8px); } 74% { transform:translateX(.4px); } 100% { transform:translateX(0); } }
   @keyframes ndull { from { opacity:1; } to { opacity:.45; } }
   @keyframes ndraw { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
-  @keyframes nwave { 0% { stroke-dashoffset:1; opacity:0; } 35% { stroke-dashoffset:0; opacity:1; } 55% { opacity:.25; } 70% { stroke-dashoffset:0; opacity:1; } 100% { opacity:1; } }
+  @keyframes nwaveL { 0%, 6% { stroke-dashoffset:1; opacity:0; } 15% { stroke-dashoffset:0; opacity:1; } 38% { opacity:.45; } 50% { opacity:1; } 68% { opacity:.6; } 84%, 100% { stroke-dashoffset:0; opacity:1; } }
+  @keyframes nwaveR { 0%, 22% { stroke-dashoffset:1; opacity:0; } 32% { stroke-dashoffset:0; opacity:1; } 56% { opacity:.45; } 68% { opacity:1; } 84% { opacity:.6; } 100% { stroke-dashoffset:0; opacity:1; } }
   @media (prefers-reduced-motion: reduce) { .nmodes .nicon { transition:none; } .nicon.play * { animation:none !important; } }
   /* A setting on one line: its name and hint on the left, the control on the right. */
   .setrow { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
