@@ -429,7 +429,7 @@
   .setsub { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .28s cubic-bezier(.16,1,.3,1), opacity .2s ease; }
   .setsub.open { grid-template-rows:1fr; opacity:1; }
   .setsub > div { overflow:hidden; display:flex; flex-direction:column; gap:1px; padding-left:25px; }
-  .setsub.open > div { padding-top:3px; padding-bottom:6px; }
+  .setsub.open > div:not(:empty) { padding-top:3px; padding-bottom:6px; } /* a page with no sub-sections gets no gap */
   .setsub a { display:block; padding:4px 10px; color:var(--mute); font-size:12.5px; text-decoration:none; cursor:pointer; }
   .setsub a:hover { color:var(--fg); }
   .setsub a.on { color:var(--fg); font-weight:600; }
