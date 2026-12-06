@@ -783,7 +783,7 @@
      own line. Popups nearly fill the screen. */
   @media (max-width:640px) {
     .wide { display:none; } .narrow { display:inline; }
-    main { padding:12px 10px 40px; }
+    main { padding:24px 10px 40px; } /* 24px, not 12: with Safari's bars tucked away its blurred top edge covers the top of the logo */
     #top, .filters, #board { padding:0; }
     #top { margin-bottom:16px !important; gap:6px; position:relative; flex-wrap:nowrap; }
     #top > .grow { min-width:0; }
@@ -805,7 +805,7 @@
     .more.open { display:flex; opacity:1; transform:none; }
     @starting-style { .more.open { opacity:0; transform:translateY(-4px) scale(.97); } }
     #topMore { right:0; transform-origin:top right; }
-    #viewMore { left:0; top:37px; transform-origin:top left; } /* under the view button, over List view's chips line rather than below it */
+    #viewMore { left:0; transform-origin:top left; } /* under the view button, over List view's chips line rather than below it */
     @media (prefers-reduced-motion: reduce) { .more { transition:none; } }
     .morerow { display:flex; align-items:center; justify-content:space-between; gap:16px; }
     .morerow > .narrow { color:var(--mute); font-size:12.5px; font-weight:600; }
@@ -2321,7 +2321,10 @@ addEventListener("resize", () => { for (const place of segs) place(); }); // the
 function moreMenu(id, open) {
   for (const b of document.querySelectorAll("[data-more]")) {
     const on = open && b.dataset.more === id;
-    $("#" + b.dataset.more).classList.toggle("open", on); b.setAttribute("aria-expanded", on);
+    const menu = $("#" + b.dataset.more);
+    // Right under its button, not under the whole row: #top also holds the totals line under the logo, which pushed the ⋯ menu down the page.
+    if (on) menu.style.top = b.offsetTop + b.offsetHeight + 6 + "px";
+    menu.classList.toggle("open", on); b.setAttribute("aria-expanded", on);
   }
   if (open) for (const place of segs) place();
 }
