@@ -288,12 +288,21 @@
   .inwrap { position:relative; } .inwrap input { width:100%; box-sizing:border-box; padding-right:40px; }
   .inbtn { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:28px; height:28px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:6px; background:transparent; color:var(--mute); } .inbtn:hover, .inbtn:focus-visible { color:var(--fg); background:var(--line); outline:none; }
   .compose:has(.stopbtn) textarea { padding-right:40px; }
-  /* ✦ in a task's name box. .on: auto naming is on (Settings → General), so it's shown pressed. .busy: naming now. */
-  .spark svg { fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  /* ✦ in a task's name box. .on: the name is the AI's, or auto naming is on (Settings → General), so it's shown pressed.
+     .busy: naming now: each star twinkles on its own, and a glow chases round the inside of the box. */
+  .spark svg path { fill:currentColor; stroke:currentColor; stroke-width:1.2; stroke-linejoin:round; transform-box:fill-box; transform-origin:center; }
   .spark.on { color:var(--fg); background:color-mix(in srgb, var(--fg) 16%, transparent); } .spark.on:hover, .spark.on:focus-visible { background:color-mix(in srgb, var(--fg) 24%, transparent); }
-  .spark.busy { color:var(--fg); cursor:progress; } .spark.busy svg { animation:sparkle 1s ease-in-out infinite; }
-  @keyframes sparkle { 50% { transform:scale(.72) rotate(20deg); opacity:.55; } }
-  @media (prefers-reduced-motion: reduce) { .spark.busy svg { animation:none; opacity:.55; } }
+  .spark.busy { color:var(--fg); cursor:progress; }
+  .spark.busy .s1 { animation:twinkle 1.1s ease-in-out infinite; } .spark.busy .s2 { animation:twinkle 1.1s ease-in-out -.55s infinite; }
+  @keyframes twinkle { 0%, 100% { transform:scale(1); } 50% { transform:scale(.55); opacity:.6; } }
+  @property --chase { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+  .inwrap.naming { overflow:hidden; border-radius:7px; }
+  .inwrap.naming::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; padding:2px; filter:blur(4px);
+    background:conic-gradient(from var(--chase), transparent 0 55%, color-mix(in srgb, var(--merged) 85%, transparent) 80%, transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation:chase 1.6s linear infinite; }
+  @keyframes chase { to { --chase:360deg; } }
+  @media (prefers-reduced-motion: reduce) { .spark.busy path { animation:none !important; opacity:.6; } .inwrap.naming::after { animation:none; background:color-mix(in srgb, var(--merged) 50%, transparent); } }
   .bubble .who { font-size:11px; opacity:.65; margin-top:4px; }
   /* Message box: its own rounded box with Send on its right. It grows upwards as you type. */
   .chat { overflow:hidden; } .chat .hint { position:relative; z-index:2; }
@@ -1967,7 +1976,7 @@ function drafted(s, r) {
 }
 
 // The ✦ in the name box names the task from its description (nameFrom).
-const SPARK_BTN = `<button type="button" class="inbtn spark" data-spark title="Name it from the description" aria-label="Name it from the description"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9.5 6.5Q10.4 13.6 17 14.5Q10.4 15.4 9.5 22.5Q8.6 15.4 2 14.5Q8.6 13.6 9.5 6.5Z"/><path d="M18.5 2.5v7M15 6h7"/></svg></button>`;
+const SPARK_BTN = `<button type="button" class="inbtn spark" data-spark title="Name it from the description" aria-label="Name it from the description"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="s1" d="M9.5 6Q10.5 13.5 17.5 14.5Q10.5 15.5 9.5 23Q8.5 15.5 1.5 14.5Q8.5 13.5 9.5 6Z"/><path class="s2" d="M18.5 1.5Q19.1 5.4 23 6Q19.1 6.6 18.5 10.5Q17.9 6.6 14 6Q17.9 5.4 18.5 1.5Z"/></svg></button>`;
 // The same name and description boxes in New task, a planned task and Reopen.
 // The name and description boxes: one form for New task, a planned task and
 // Reopen, so their wording can't drift apart. `at(k)` hooks each box up: ids
@@ -2940,7 +2949,7 @@ function renderPop() {
     if (/^[er]prompt$/.test(el.dataset.field)) { el.nextElementSibling.dataset.paths = pathsOf(el.value).join("\n"); el.value = bareText(el.value); showPics(el); }
   }
   for (const [k, m] of Object.entries(s.ferr || {})) { const el = m && top.querySelector(`[data-field="${k}"]`); if (el) fieldErr(el, m); }
-  keepSpin(); // a name box still being named keeps its ✦ turning
+  drawSparks(); // a name box being named keeps its ✦ twinkling, and an AI-made one stays pressed
   const ta = top.querySelector(".compose textarea");
   if (ta) fitCompose(ta, true);
   const plan = top.querySelector('[data-field="eprompt"]');
@@ -3653,34 +3662,79 @@ async function loadDefaults() { const r = await api("/api/defaults"); setModels(
 const NEW_KEY = "newFeature";
 let newLabel = "";
 $("#newForm").innerHTML = taskForm((k) => ({ title: 'id="title"', prompt: 'id="prompt" class="tall"' })[k], { pick: 'id="newPick"' });
-// New task's ✦ is shown pressed while auto naming is on, with a tip saying so.
+// The ✦ in a name box. Shown pressed while the name in the box is the AI's (aiName),
+// and in New task while auto naming is on. Its tip says what a click does.
 const SPARK_TIP = "Name it from the description", SPARK_AUTO = "Auto naming is on: if the name is empty, it's named from the description when you add it to the backlog or start it. Click to name it now.";
-function drawSpark() { const b = $("#newForm [data-spark]"); b.classList.toggle("on", autoName); b.title = autoName ? SPARK_AUTO : SPARK_TIP; b.setAttribute("aria-label", b.title); }
 // The description box that goes with a name box: New task's, or the same card form's.
 const descFor = (box) => box.id === "title" ? $("#prompt") : box.closest("[data-slug]")?.querySelector(`[data-field="${box.dataset.field[0]}prompt"]`);
 const nameBoxSel = (box) => box.id ? "#" + box.id : `[data-slug="${box.closest("[data-slug]").dataset.slug}"] [data-field="${box.dataset.field}"]`;
-// Boxes naming now, so a card redrawn mid-wait keeps its ✦ turning.
-const spinning = new Set();
+// By name box (selector): spinning, naming now; aiName, { ai, prev } once named, so a second click puts prev back.
+// Kept here, not on the elements, so a card redrawn mid-way keeps them (drawSparks puts them back).
+const spinning = new Set(), aiName = new Map(), typing = new Set();
 const sparkOf = (sel) => document.querySelector(sel)?.parentElement.querySelector("[data-spark]");
-const keepSpin = () => { for (const sel of spinning) sparkOf(sel)?.classList.add("busy"); };
+function drawSparks() {
+  for (const b of document.querySelectorAll("[data-spark]")) {
+    const box = b.parentElement.querySelector("input"), sel = nameBoxSel(box), m = aiName.get(sel);
+    if (m && box.value !== m.ai && !typing.has(sel)) aiName.delete(sel); // edited by hand since: no longer the AI's
+    const ai = aiName.has(sel), auto = autoName && box.id === "title", busy = spinning.has(sel);
+    b.classList.toggle("on", ai || auto); b.classList.toggle("busy", busy); b.parentElement.classList.toggle("naming", busy);
+    b.title = busy ? "Naming it…" : ai ? (aiName.get(sel).prev.trim() ? "AI-made name. Click to put back the name you had." : "AI-made name. Click to clear it.") : auto ? SPARK_AUTO : SPARK_TIP;
+    b.setAttribute("aria-label", b.title);
+  }
+}
+const drawSpark = drawSparks;
+// Backspaces the box to empty, then types text in, a character at a time, with the cursor at
+// the end. Each step is an input event, so drafts and card state keep up. Found again by
+// selector every step, in case a redraw replaced it. Takes about half a second each way.
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+function setBox(sel, v) { const el = document.querySelector(sel); if (!el) return; el.value = v; el.setSelectionRange(v.length, v.length); el.dispatchEvent(new Event("input", { bubbles: true })); }
+async function backspace(sel) {
+  const el = document.querySelector(sel); if (!el) return;
+  el.focus(); let v = el.value; const ms = Math.min(35, 450 / (v.length || 1));
+  while (v) { v = v.slice(0, -1); setBox(sel, v); await tick(ms); }
+}
+async function typeIn(sel, text) {
+  document.querySelector(sel)?.focus(); const ms = Math.min(30, 600 / (text.length || 1));
+  for (let n = 1; n <= text.length; n++) { setBox(sel, text.slice(0, n)); await tick(ms * (0.6 + Math.random() * 0.8)); }
+}
+// Typed over by hand while it's animating: ignored, so the two don't fight.
+document.addEventListener("beforeinput", (e) => { if (e.target.matches?.(NAME_BOXES) && typing.has(nameBoxSel(e.target))) e.preventDefault(); });
+// Clicked: an AI-made name goes back to what was there before; otherwise it's named from the description.
+async function sparkClick(box) {
+  const sel = nameBoxSel(box), m = aiName.get(sel);
+  if (spinning.has(sel) || typing.has(sel)) return;
+  if (m && box.value === m.ai) {
+    typing.add(sel); aiName.delete(sel); drawSparks();
+    await backspace(sel); await typeIn(sel, m.prev);
+    typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, nameErr(now));
+    return;
+  }
+  return nameFrom(box);
+}
 // Names it from its description. No description: says so on that box and never calls the model.
-// Gives back the name, or "" (the reason is shown on a box). A redraw while it waits is fine:
-// the boxes are found again by selector afterwards.
+// The old name is backspaced while it waits, and the new one typed in. Gives back the name, or ""
+// (the reason is shown on the box, and what was there is put back).
 async function nameFrom(box) {
-  const desc = descFor(box), sel = nameBoxSel(box);
-  if (spinning.has(sel)) return "";
+  const desc = descFor(box), sel = nameBoxSel(box), prev = box.value;
+  if (spinning.has(sel) || typing.has(sel)) return "";
   if (!desc?.value.trim()) { if (desc) { fieldErr(desc, "Write a description first, then ✦ can name the task from it."); desc.focus(); } return ""; }
   const slug = box.closest("[data-slug]")?.dataset.slug;
-  spinning.add(sel); keepSpin();
-  const r = await api("/api/name", { prompt: desc.value, model: nameModel, self: box.dataset.field === "etitle" ? slug : "" }).catch(() => ({ msg: "Couldn't reach Cannu." }));
-  spinning.delete(sel); sparkOf(sel)?.classList.remove("busy");
-  const now = document.querySelector(sel);
-  if (r.msg) { if (now) fieldErr(now, r.msg); return ""; }
-  if (now) { now.value = r.title; now.dispatchEvent(new Event("input", { bubbles: true })); fieldErr(now, nameErr(now)); }
-  else if (slug) u(slug)[box.dataset.field] = r.title;
+  fieldErr(box, ""); spinning.add(sel); typing.add(sel); drawSparks();
+  const [r] = await Promise.all([
+    api("/api/name", { prompt: desc.value, model: nameModel, self: box.dataset.field === "etitle" ? slug : "" }).catch(() => ({ msg: "Couldn't reach Cannu." })),
+    backspace(sel),
+  ]);
+  spinning.delete(sel); drawSparks();
+  if (r.msg) { setBox(sel, prev); typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, r.msg); return ""; }
+  aiName.set(sel, { ai: r.title, prev });
+  if (document.querySelector(sel)) await typeIn(sel, r.title); else if (slug) u(slug)[box.dataset.field] = r.title;
+  typing.delete(sel); drawSparks();
+  const now = document.querySelector(sel); if (now) fieldErr(now, nameErr(now));
   return r.title;
 }
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-spark]"); if (b) { e.preventDefault(); nameFrom(b.parentElement.querySelector("input")); } });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-spark]"); if (b) { e.preventDefault(); sparkClick(b.parentElement.querySelector("input")); } });
+// Typing in a name box by hand drops its AI mark (drawSparks sees it no longer matches).
+document.addEventListener("input", (e) => { if (e.target.matches?.(NAME_BOXES) && !typing.has(nameBoxSel(e.target)) && aiName.has(nameBoxSel(e.target))) drawSparks(); });
 const saveNew = () => { try { sessionStorage.setItem(NEW_KEY, JSON.stringify({ title: $("#title").value, prompt: $("#prompt").value, model: $("#newModel").value, label: newLabel })); } catch {} };
 let newDraft = {}; try { newDraft = JSON.parse(sessionStorage.getItem(NEW_KEY)) || {}; } catch {}
 $("#prompt").after($("#newAtts")); // between the box and its hints
@@ -3757,7 +3811,7 @@ async function addFeature(plan) {
   }
   const keep = { title: $("#title").value, prompt: $("#prompt").value }, files = newFiles.map((a) => a.file), keepFiles = newFiles;
   closeModal($("#newDlg")); newFiles = []; showNewAtts();
-  $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {};
+  $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {}; aiName.delete("#title"); drawSparks();
   try { sessionStorage.removeItem(NEW_KEY); } catch {}
   const r = await api("/api/features", { title, prompt, plan, model, label, schedule, when: plan ? whenOf("new") : null, files }).catch(() => ({ msg: "Couldn't reach Cannu, or it sent back something unexpected." }));
   if (r.msg) {
