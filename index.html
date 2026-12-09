@@ -3683,12 +3683,19 @@ function drawSparks() {
   }
 }
 const drawSpark = drawSparks;
-// The naming border: the box's outline drawn thicker all round (BASE), plus a bulge made of
-// stacked strokes, each shorter and thicker than the last, all centred on one point, so it
-// tapers at both ends. One loop moves every bulge on screen at SPEED px a second, found again
-// each frame so a redrawn card carries on. It stops when there are none left.
-const BASE = 2.5, SPEED = 220, BULGE = [[150, 3.2], [110, 4.2], [75, 5.2], [45, 6.2]]; // [length, width] in px
-const NAME_BORDER = `<svg class="nameborder" aria-hidden="true"><rect class="base" stroke-width="${BASE}"/>${BULGE.map(([, w]) => `<rect class="bulge" stroke-width="${w}"/>`).join("")}</svg>`;
+// The naming border: the box's outline drawn a bit thicker all round (BASE), plus a bulge that
+// swells smoothly to PEAK and back over LEN px. The bulge is many stacked strokes centred on one
+// point, each a little thicker and shorter than the last, their lengths following a cos² curve,
+// so the steps are too fine to see. One loop moves every bulge on screen, found again each frame
+// so a redrawn card carries on. It stops when there are none left.
+const BASE = 2, PEAK = 7.5, LEN = 170, LAYERS = 24, SPEED = 420; // px, px, px, strokes, average px a second
+const BULGE = Array.from({ length: LAYERS }, (_, n) => {
+  const f = (n + 1) / LAYERS, sw = BASE + (PEAK - BASE) * f; // this stroke's width
+  return [(2 * LEN / Math.PI) * Math.acos(Math.sqrt(f)), sw]; // where cos²(πx/LEN) falls to f: the stroke's length
+});
+// Eases in and out: twice a lap it slows to 45% of SPEED and speeds up to 155% between, never stopping.
+const EASE = 0.55, eased = (phase) => phase - EASE * Math.sin(4 * Math.PI * phase) / (4 * Math.PI);
+const NAME_BORDER = `<svg class="nameborder" aria-hidden="true"><rect class="base" stroke-width="${BASE}"/>${BULGE.map(([, w]) => `<rect class="bulge" stroke-width="${w.toFixed(2)}"/>`).join("")}</svg>`;
 let borderLoop = 0;
 function namingBorder() {
   if (borderLoop) return;
@@ -3704,9 +3711,10 @@ function namingBorder() {
         for (const [k, v] of [["x", 0.5], ["y", 0.5], ["width", w], ["height", h], ["rx", r]]) rect.setAttribute(k, v);
       }
       // The browser's own length of the outline, so the bulge wraps past the start without a jump.
-      const per = svg.querySelector(".base").getTotalLength() || 2 * (w + h), pos = ((now - t0) / 1000 * SPEED) % per;
+      const per = svg.querySelector(".base").getTotalLength() || 2 * (w + h), lap = per / SPEED;
+      const pos = per * eased(((now - t0) / 1000 / lap) % 1);
       svg.querySelectorAll(".bulge").forEach((rect, i) => {
-        const [len, sw] = BULGE[i], dash = Math.max(0.1, len - sw); // round caps add half the width at each end
+        const [len, sw] = BULGE[i], dash = Math.max(0.01, len - sw); // round caps add half the width at each end
         rect.setAttribute("stroke-dasharray", `${dash} ${per - dash}`);
         rect.setAttribute("stroke-dashoffset", -(pos - dash / 2));
       });
