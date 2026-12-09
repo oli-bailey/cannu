@@ -3857,25 +3857,23 @@ async function addFeature(plan) {
   const bad = [fieldErr($("#title"), title ? nameErr($("#title")) : auto ? "" : "Needs a name."),
     fieldErr($("#prompt"), prompt ? "" : "Give the agent a description of what you want it to do.")];
   if (bad.some(Boolean)) { dlgMsg("#addMsg", ""); (bad[0] ? $("#title") : $("#prompt")).focus(); return; }
-  // Named in the popup, so you see the name go in, then it carries on. Closed meanwhile: it stops there.
-  if (auto) {
-    const btns = [...document.querySelectorAll("#newStart button")]; btns.forEach((x) => (x.disabled = true));
-    title = await nameFrom($("#title"));
-    btns.forEach((x) => (x.disabled = false));
-    if (!$("#newDlg").open) return;
-    if (!title) return $("#title").focus();
-    if ($("#title").classList.contains("bad")) return $("#title").focus(); // named the same as another task
-  }
   const keep = { title: $("#title").value, prompt: $("#prompt").value }, files = newFiles.map((a) => a.file), keepFiles = newFiles;
   closeModal($("#newDlg")); newFiles = []; showNewAtts();
   $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {}; aiName.delete("#title"); drawSparks();
   try { sessionStorage.removeItem(NEW_KEY); } catch {}
-  const r = await api("/api/features", { title, prompt, plan, model, label, schedule, when: plan ? whenOf("new") : null, files }).catch(() => ({ msg: "Couldn't reach Cannu, or it sent back something unexpected." }));
+  // Auto naming: the popup has already closed; it's named here, then made (or started) once the name is back.
+  let r = {};
+  if (auto) {
+    r = await api("/api/name", { prompt, model: nameModel }).catch(() => ({ msg: "Couldn't reach Cannu to name it." }));
+    if (r.title) { title = keep.title = r.title; r = {}; } else r.onTitle = true; // couldn't name it: said on the name box
+  }
+  if (!r.msg) r = await api("/api/features", { title, prompt, plan, model, label, schedule, when: plan ? whenOf("new") : null, files }).catch(() => ({ msg: "Couldn't reach Cannu, or it sent back something unexpected." }));
   if (r.msg) {
+    if (!title) title = "the new task";
     if ($("#title").value || $("#prompt").value) return boardSay(`Couldn't create “${title}”: ${r.msg}`); // already typing the next one
     $("#title").value = keep.title; $("#prompt").value = keep.prompt; newDraft = { model }; newLabel = label; newFiles = keepFiles; showNewAtts(); saveNew();
     await openNew();
-    if (/already has that name/.test(r.msg)) fieldErr($("#title"), r.msg); else dlgMsg("#addMsg", r.msg, "bad"); // the name was taken since you typed it
+    if (r.onTitle || /already has that name/.test(r.msg)) fieldErr($("#title"), r.msg); else dlgMsg("#addMsg", r.msg, "bad"); // the name was taken since you typed it, or it couldn't be named
     return;
   }
   whenSel.delete("new"); drawNewStart(); // kept for a retry; the next feature starts now unless told otherwise
