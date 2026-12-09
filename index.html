@@ -295,14 +295,12 @@
   .spark.busy { color:var(--fg); cursor:progress; }
   .spark.busy .s1 { animation:twinkle 1.1s ease-in-out infinite; } .spark.busy .s2 { animation:twinkle 1.1s ease-in-out -.55s infinite; }
   @keyframes twinkle { 0%, 100% { transform:scale(1); } 50% { transform:scale(.55); opacity:.6; } }
-  /* While naming: the box's border goes solid and a ball runs round it, bulging the border as it
-     squeezes through like a cartoon pipe. It's an ellipse on the border line, carried round by offset-path. */
-  .inwrap.naming input { border-color:var(--fg); }
-  .inwrap.naming::after { content:""; position:absolute; top:0; left:0; width:24px; height:7px; border-radius:50%; background:var(--fg); pointer-events:none;
-    offset-path:inset(0 round 7px); offset-rotate:auto; animation:pipe 1.8s linear infinite, squeeze .3s ease-in-out infinite alternate; }
-  @keyframes pipe { from { offset-distance:0%; } to { offset-distance:100%; } }
-  @keyframes squeeze { from { scale:1.2 .8; } to { scale:.85 1.15; } }
-  @media (prefers-reduced-motion: reduce) { .spark.busy path { animation:none !important; opacity:.6; } .inwrap.naming::after { display:none; } }
+  /* While naming: the whole border thickens, and a wider, tapered bulge runs round it at a steady pace
+     (drawn by namingBorder in an SVG laid over the box, on its exact outline). */
+  .inwrap.naming input { border-color:var(--fg); outline:none; }
+  .nameborder { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; color:var(--fg); }
+  .nameborder rect { fill:none; stroke:currentColor; stroke-linecap:round; }
+  @media (prefers-reduced-motion: reduce) { .spark.busy path { animation:none !important; opacity:.6; } .nameborder .bulge { display:none; } }
   .bubble .who { font-size:11px; opacity:.65; margin-top:4px; }
   /* Message box: its own rounded box with Send on its right. It grows upwards as you type. */
   .chat { overflow:hidden; } .chat .hint { position:relative; z-index:2; }
@@ -3678,11 +3676,45 @@ function drawSparks() {
     if (m && box.value !== m.ai && !typing.has(sel)) aiName.delete(sel); // edited by hand since: no longer the AI's
     const ai = aiName.has(sel), auto = autoName && box.id === "title", busy = spinning.has(sel);
     b.classList.toggle("on", ai || auto); b.classList.toggle("busy", busy); b.parentElement.classList.toggle("naming", busy);
+    const svg = b.parentElement.querySelector(".nameborder");
+    if (busy && !svg) { b.parentElement.insertAdjacentHTML("beforeend", NAME_BORDER); namingBorder(); } else if (!busy) svg?.remove();
     b.title = busy ? "Naming it…" : ai ? (aiName.get(sel).prev.trim() ? "AI-made name. Click to put back the name you had." : "AI-made name. Click to clear it.") : auto ? SPARK_AUTO : SPARK_TIP;
     b.setAttribute("aria-label", b.title);
   }
 }
 const drawSpark = drawSparks;
+// The naming border: the box's outline drawn thicker all round (BASE), plus a bulge made of
+// stacked strokes, each shorter and thicker than the last, all centred on one point, so it
+// tapers at both ends. One loop moves every bulge on screen at SPEED px a second, found again
+// each frame so a redrawn card carries on. It stops when there are none left.
+const BASE = 2.5, SPEED = 220, BULGE = [[150, 3.2], [110, 4.2], [75, 5.2], [45, 6.2]]; // [length, width] in px
+const NAME_BORDER = `<svg class="nameborder" aria-hidden="true"><rect class="base" stroke-width="${BASE}"/>${BULGE.map(([, w]) => `<rect class="bulge" stroke-width="${w}"/>`).join("")}</svg>`;
+let borderLoop = 0;
+function namingBorder() {
+  if (borderLoop) return;
+  const t0 = performance.now();
+  const frame = (now) => {
+    const svgs = document.querySelectorAll(".nameborder");
+    if (!svgs.length) { borderLoop = 0; return; }
+    for (const svg of svgs) {
+      const box = svg.parentElement.querySelector("input"); if (!box) continue;
+      // The rect sits on the middle of the input's 1px border; its corners match the box's own.
+      const w = box.offsetWidth - 1, h = box.offsetHeight - 1, r = Math.max(0, (parseFloat(getComputedStyle(box).borderTopLeftRadius) || 7) - 0.5);
+      for (const rect of svg.querySelectorAll("rect")) {
+        for (const [k, v] of [["x", 0.5], ["y", 0.5], ["width", w], ["height", h], ["rx", r]]) rect.setAttribute(k, v);
+      }
+      // The browser's own length of the outline, so the bulge wraps past the start without a jump.
+      const per = svg.querySelector(".base").getTotalLength() || 2 * (w + h), pos = ((now - t0) / 1000 * SPEED) % per;
+      svg.querySelectorAll(".bulge").forEach((rect, i) => {
+        const [len, sw] = BULGE[i], dash = Math.max(0.1, len - sw); // round caps add half the width at each end
+        rect.setAttribute("stroke-dasharray", `${dash} ${per - dash}`);
+        rect.setAttribute("stroke-dashoffset", -(pos - dash / 2));
+      });
+    }
+    borderLoop = requestAnimationFrame(frame);
+  };
+  borderLoop = requestAnimationFrame(frame);
+}
 // Backspaces the box to empty, then types text in, a character at a time, with the cursor at
 // the end. Each step is an input event, so drafts and card state keep up. Found again by
 // selector every step, in case a redraw replaced it. A steady pace, sped up only for long
