@@ -1048,7 +1048,7 @@ async function nameTask(prompt, model, self) {
   if (fullLimit()) return { msg: "The usage limit is full, so it can't be named now. Type a name instead." };
   const taken = loadFeatures().filter((f) => f.slug !== self).map((f) => f.title).slice(-200);
   const { code, out } = await run("claude", ["-p", "--model", model && model in MODELS ? model : "claude-haiku-5-5", "--output-format", "json"], { cwd: os.tmpdir(), timeout: 60e3,
-    input: `Name this task for a card on a kanban board of coding tasks. Reply with the name only: 2 to 6 words, sentence case, plain words, no quotes, no trailing full stop, no preamble.${taken.length ? `\n\nIt must differ from these existing names:\n${taken.join("\n")}` : ""}\n\nTask description:\n${text.slice(0, 6000)}` });
+    input: `Write a name for this task. Reply with the name only: 2 to 6 words, sentence case, plain words, no quotes, no trailing full stop, no preamble.${taken.length ? `\n\nIt must differ from these existing names:\n${taken.join("\n")}` : ""}\n\nTask description:\n${text.slice(0, 6000)}` });
   let t = ""; try { const j = JSON.parse(out.slice(out.indexOf("{"))); if (!j.is_error) t = String(j.result || ""); } catch {}
   t = t.split("\n").map((l) => l.trim()).find(Boolean)?.replace(/^["'`*]+|["'`*.]+$/g, "").trim().slice(0, 80) || "";
   return code === 0 && t ? { title: t } : { msg: "Couldn't come up with a name. Try again, or type one." };
