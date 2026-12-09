@@ -288,6 +288,19 @@
   .inwrap { position:relative; } .inwrap input { width:100%; box-sizing:border-box; padding-right:40px; }
   .inbtn { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:28px; height:28px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:6px; background:transparent; color:var(--mute); } .inbtn:hover, .inbtn:focus-visible { color:var(--fg); background:var(--line); outline:none; }
   .compose:has(.stopbtn) textarea { padding-right:40px; }
+  /* ✦ in a task's name box. .on: the name is the AI's, or auto naming is on (Settings → General), so it's shown pressed.
+     .busy: naming now: each star twinkles on its own. */
+  .spark svg path { fill:currentColor; stroke:currentColor; stroke-width:1.2; stroke-linejoin:round; transform-box:fill-box; transform-origin:center; }
+  .spark.on { color:var(--fg); background:color-mix(in srgb, var(--fg) 16%, transparent); } .spark.on:hover, .spark.on:focus-visible { background:color-mix(in srgb, var(--fg) 24%, transparent); }
+  .spark.busy { color:var(--fg); cursor:progress; }
+  .spark.busy .s1 { animation:twinkle 1.1s ease-in-out infinite; } .spark.busy .s2 { animation:twinkle 1.1s ease-in-out -.55s infinite; }
+  @keyframes twinkle { 0%, 100% { transform:scale(1); } 50% { transform:scale(.55); opacity:.6; } }
+  /* While naming: the whole border thickens, and a wider, tapered bulge runs round it at a steady pace
+     (drawn by namingBorder in an SVG laid over the box, on its exact outline). */
+  .inwrap.naming input { border-color:var(--fg); outline:none; }
+  .nameborder { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; color:var(--fg); }
+  .nameborder rect { fill:none; stroke:currentColor; } .nameborder .bulge { fill:currentColor; }
+  @media (prefers-reduced-motion: reduce) { .spark.busy path { animation:none !important; opacity:.6; } .nameborder .bulge { display:none; } }
   .bubble .who { font-size:11px; opacity:.65; margin-top:4px; }
   /* Message box: its own rounded box with Send on its right. It grows upwards as you type. */
   .chat { overflow:hidden; } .chat .hint { position:relative; z-index:2; }
@@ -1133,6 +1146,11 @@
       <h3 class="sethead">Appearance</h3>
       <div class="setrow"><div><b>Theme</b><div class="hint">System follows your device's light or dark setting.</div></div>
         <div class="seg text" id="themeSeg"><span class="thumb"></span><button data-val="system">System</button><button data-val="light">Light</button><button data-val="dark">Dark</button></div></div>
+      <h3 class="sethead">Task names</h3>
+      <div class="setrow"><div><b>Name new tasks automatically</b><div class="hint">New task opens on the description, and an empty name is filled in from it when you add it to the backlog or start it.</div></div>
+        <div class="seg text" id="autoNameSeg"><span class="thumb"></span><button data-val="off">Off</button><button data-val="on">On</button></div></div>
+      <div class="setrow" style="margin-top:12px"><div><b>Naming model</b><div class="hint">The model the ✦ in a name box uses.</div></div>
+        <select id="nameModel" aria-label="Naming model"></select></div>
       <h3 class="sethead">Notifications</h3>
       <div class="hint">A browser notification when a task finishes a turn or needs you.</div>
       <div class="pvmodes nmodes" id="notify">
@@ -1955,12 +1973,14 @@ function drafted(s, r) {
   return "\n\nI've filled in a message asking the agent to fix it. Check it and press Send.";
 }
 
+// The ✦ in the name box names the task from its description (nameFrom).
+const SPARK_BTN = `<button type="button" class="inbtn spark" data-spark title="Name it from the description" aria-label="Name it from the description"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="s1" d="M9.5 6Q10.5 13.5 17.5 14.5Q10.5 15.5 9.5 23Q8.5 15.5 1.5 14.5Q8.5 13.5 9.5 6Z"/><path class="s2" d="M18.5 1.5Q19.1 5.4 23 6Q19.1 6.6 18.5 10.5Q17.9 6.6 14 6Q17.9 5.4 18.5 1.5Z"/></svg></button>`;
 // The same name and description boxes in New task, a planned task and Reopen.
 // The name and description boxes: one form for New task, a planned task and
 // Reopen, so their wording can't drift apart. `at(k)` hooks each box up: ids
 // in New task, data-fields on a card. The model picker sits top right in each.
 function taskForm(at, { title = "", prompt = "", self = "", pick = 'data-pickfile="desc"' } = {}) {
-  return `<input type="text" ${at("title")} placeholder="Task name" value="${esc(title)}">
+  return `<div class="inwrap"><input type="text" ${at("title")} placeholder="Task name" value="${esc(title)}">${SPARK_BTN}</div>
     <textarea ${at("prompt")} data-mention${self ? ` data-self="${self}"` : ""} placeholder="What needs doing?">${esc(bareText(prompt))}</textarea>
     <div class="atts" data-pics data-paths="${esc(pathsOf(prompt).join("\n"))}">${descPics(prompt, true)}</div>
     ${mentionHint(prompt, self)}<div class="hint">${attachHint(pick)}</div>`;
@@ -2932,6 +2952,7 @@ function renderPop() {
     if (/^[er]prompt$/.test(el.dataset.field)) { el.nextElementSibling.dataset.paths = pathsOf(el.value).join("\n"); el.value = bareText(el.value); showPics(el); }
   }
   for (const [k, m] of Object.entries(s.ferr || {})) { const el = m && top.querySelector(`[data-field="${k}"]`); if (el) fieldErr(el, m); }
+  drawSparks(); // a name box being named keeps its ✦ twinkling, and an AI-made one stays pressed
   const ta = top.querySelector(".compose textarea");
   if (ta) fitCompose(ta, true);
   const plan = top.querySelector('[data-field="eprompt"]');
@@ -3645,6 +3666,140 @@ async function loadDefaults() { const r = await api("/api/defaults"); setModels(
 const NEW_KEY = "newFeature";
 let newLabel = "";
 $("#newForm").innerHTML = taskForm((k) => ({ title: 'id="title"', prompt: 'id="prompt" class="tall"' })[k], { pick: 'id="newPick"' });
+// The ✦ in a name box. Shown pressed while the name in the box is the AI's (aiName),
+// and in New task while auto naming is on. Its tip says what a click does.
+const SPARK_TIP = "Name it from the description", SPARK_AUTO = "Auto naming is on: if the name is empty, it's named from the description when you add it to the backlog or start it. Click to name it now.";
+// The description box that goes with a name box: New task's, or the same card form's.
+const descFor = (box) => box.id === "title" ? $("#prompt") : box.closest("[data-slug]")?.querySelector(`[data-field="${box.dataset.field[0]}prompt"]`);
+const nameBoxSel = (box) => box.id ? "#" + box.id : `[data-slug="${box.closest("[data-slug]").dataset.slug}"] [data-field="${box.dataset.field}"]`;
+// By name box (selector): spinning, naming now; aiName, { ai, prev } once named, so a second click puts prev back.
+// Kept here, not on the elements, so a card redrawn mid-way keeps them (drawSparks puts them back).
+const spinning = new Set(), aiName = new Map(), typing = new Set();
+const sparkOf = (sel) => document.querySelector(sel)?.parentElement.querySelector("[data-spark]");
+function drawSparks() {
+  for (const b of document.querySelectorAll("[data-spark]")) {
+    const box = b.parentElement.querySelector("input"), sel = nameBoxSel(box), m = aiName.get(sel);
+    if (m && box.value !== m.ai && !typing.has(sel)) aiName.delete(sel); // edited by hand since: no longer the AI's
+    const ai = aiName.has(sel), auto = autoName && box.id === "title", busy = spinning.has(sel);
+    b.classList.toggle("on", ai || auto); b.classList.toggle("busy", busy); b.parentElement.classList.toggle("naming", busy && NAME_CHASE);
+    const svg = b.parentElement.querySelector(".nameborder");
+    if (busy && NAME_CHASE && !svg) { b.parentElement.insertAdjacentHTML("beforeend", NAME_BORDER); namingBorder(); } else if (!busy) svg?.remove();
+    b.title = busy ? "Naming it…" : ai ? (aiName.get(sel).prev.trim() ? "AI-made name. Click to put back the name you had." : "AI-made name. Click to clear it.") : auto ? SPARK_AUTO : SPARK_TIP;
+    b.setAttribute("aria-label", b.title);
+  }
+}
+const drawSpark = drawSparks;
+// The naming border: the box's outline drawn a bit thicker all round (BASE), and BULGES swellings
+// chasing each other round it, evenly spaced. Each is one filled shape: its edges are the outline
+// pushed out and in by half its width, which swells from BASE to PEAK and back along a cos² curve
+// over LEN px, worked out every frame from the outline itself (outlineAt), so it's smooth and
+// bends round the corners. One loop moves every one on screen, found again each frame so a
+// redrawn card carries on. It stops when there are none left.
+// Off for now (Oli, 2026-12-09): the ✦ still twinkles, but the box gets no border animation. true turns it back on.
+const NAME_CHASE = false;
+const BASE = 2, PEAK = 6, LEN = 170, BULGES = 2, SPEED = 640; // px, px, px, count, average px a second
+// Eases in and out: twice a lap it slows to 45% of SPEED and speeds up to 155% between, never stopping.
+const EASE = 0.55, eased = (phase) => phase - EASE * Math.sin(4 * Math.PI * phase) / (4 * Math.PI);
+const NAME_BORDER = `<svg class="nameborder" aria-hidden="true"><rect class="base" stroke-width="${BASE}"/>${'<path class="bulge"/>'.repeat(BULGES)}</svg>`;
+// A point d px along a rounded rect's outline (clockwise from the end of the top-left corner),
+// and the direction it runs there.
+function outlineAt(d, x0, y0, w, h, r) {
+  const a = w - 2 * r, b = h - 2 * r, q = Math.PI * r / 2;
+  const segs = [["line", x0 + r, y0, 1, 0, a], ["arc", x0 + w - r, y0 + r, -Math.PI / 2, q], ["line", x0 + w, y0 + r, 0, 1, b], ["arc", x0 + w - r, y0 + h - r, 0, q],
+    ["line", x0 + w - r, y0 + h, -1, 0, a], ["arc", x0 + r, y0 + h - r, Math.PI / 2, q], ["line", x0, y0 + h - r, 0, -1, b], ["arc", x0 + r, y0 + r, Math.PI, q]];
+  for (const sg of segs) {
+    const len = sg[0] === "line" ? sg[5] : sg[4];
+    if (d <= len || sg === segs[7]) {
+      if (sg[0] === "line") return [sg[1] + sg[3] * d, sg[2] + sg[4] * d, sg[3], sg[4]];
+      const t = sg[3] + (r ? d / r : 0);
+      return [sg[1] + r * Math.cos(t), sg[2] + r * Math.sin(t), -Math.sin(t), Math.cos(t)];
+    }
+    d -= len;
+  }
+}
+let borderLoop = 0;
+function namingBorder() {
+  if (borderLoop) return;
+  const t0 = performance.now();
+  const frame = (now) => {
+    const svgs = document.querySelectorAll(".nameborder");
+    if (!svgs.length) { borderLoop = 0; return; }
+    for (const svg of svgs) {
+      const box = svg.parentElement.querySelector("input"); if (!box) continue;
+      // The outline runs down the middle of the input's 1px border; its corners match the box's own.
+      const w = box.offsetWidth - 1, h = box.offsetHeight - 1, r = Math.min(w / 2, h / 2, Math.max(0, (parseFloat(getComputedStyle(box).borderTopLeftRadius) || 7) - 0.5));
+      const base = svg.querySelector(".base");
+      for (const [k, v] of [["x", 0.5], ["y", 0.5], ["width", w], ["height", h], ["rx", r]]) base.setAttribute(k, v);
+      const per = 2 * (w - 2 * r) + 2 * (h - 2 * r) + 2 * Math.PI * r;
+      const pos = per * eased(((now - t0) / 1000 * SPEED / per) % 1);
+      svg.querySelectorAll(".bulge").forEach((path, k) => {
+        const out = [], inn = [];
+        for (let x = -LEN / 2; x <= LEN / 2 + 0.01; x += 2) {
+          const d = (((pos + k * per / BULGES + x) % per) + per) % per;
+          const [px, py, tx, ty] = outlineAt(d, 0.5, 0.5, w, h, r);
+          const c = Math.cos(Math.PI * x / LEN), half = (BASE + (PEAK - BASE) * c * c) / 2;
+          out.push(`${(px - ty * half).toFixed(2)} ${(py + tx * half).toFixed(2)}`);
+          inn.push(`${(px + ty * half).toFixed(2)} ${(py - tx * half).toFixed(2)}`);
+        }
+        path.setAttribute("d", `M${out.join("L")}L${inn.reverse().join("L")}Z`);
+      });
+    }
+    borderLoop = requestAnimationFrame(frame);
+  };
+  borderLoop = requestAnimationFrame(frame);
+}
+// Backspaces the box to empty, then types text in, a character at a time, with the cursor at
+// the end. Each step is an input event, so drafts and card state keep up. Found again by
+// selector every step, in case a redraw replaced it. A steady pace, sped up only for long
+// names, so even a short one is seen going out and coming back.
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+function setBox(sel, v) { const el = document.querySelector(sel); if (!el) return; el.value = v; el.setSelectionRange(v.length, v.length); el.dispatchEvent(new Event("input", { bubbles: true })); }
+async function backspace(sel) {
+  const el = document.querySelector(sel); if (!el) return;
+  el.focus(); let v = el.value; const ms = Math.min(40, 700 / (v.length || 1));
+  while (v) { v = v.slice(0, -1); setBox(sel, v); await tick(ms); }
+  await tick(180); // a beat on the empty box, cursor blinking
+}
+async function typeIn(sel, text) {
+  document.querySelector(sel)?.focus(); const ms = Math.min(45, 900 / (text.length || 1));
+  for (let n = 1; n <= text.length; n++) { document.querySelector(sel)?.focus(); setBox(sel, text.slice(0, n)); await tick(ms * (0.6 + Math.random() * 0.8)); }
+}
+// Typed over by hand while it's animating: ignored, so the two don't fight.
+document.addEventListener("beforeinput", (e) => { if (e.target.matches?.(NAME_BOXES) && typing.has(nameBoxSel(e.target))) e.preventDefault(); });
+// Clicked: an AI-made name snaps straight back to what was there before (no typing); otherwise it's named from the description.
+async function sparkClick(box) {
+  const sel = nameBoxSel(box), m = aiName.get(sel);
+  if (spinning.has(sel) || typing.has(sel)) return;
+  if (m && box.value === m.ai) {
+    aiName.delete(sel); setBox(sel, m.prev); drawSparks(); fieldErr(box, nameErr(box));
+    return;
+  }
+  return nameFrom(box);
+}
+// Names it from its description. No description: says so on that box and never calls the model.
+// The old name is backspaced while it waits, and the new one typed in. Gives back the name, or ""
+// (the reason is shown on the box, and what was there is put back).
+async function nameFrom(box) {
+  const desc = descFor(box), sel = nameBoxSel(box), prev = box.value;
+  if (spinning.has(sel) || typing.has(sel)) return "";
+  if (!desc?.value.trim()) { if (desc) { fieldErr(desc, "Write a description first, then ✦ can name the task from it."); desc.focus(); } return ""; }
+  const slug = box.closest("[data-slug]")?.dataset.slug;
+  fieldErr(box, ""); spinning.add(sel); typing.add(sel); drawSparks();
+  const [r] = await Promise.all([
+    api("/api/name", { prompt: desc.value, model: nameModel, self: box.dataset.field === "etitle" ? slug : "" }).catch(() => ({ msg: "Couldn't reach Cannu." })),
+    backspace(sel),
+  ]);
+  // Both animations (✦ twinkling, ball round the border) keep going until the name is typed in.
+  if (r.msg) { setBox(sel, prev); spinning.delete(sel); typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, r.msg); return ""; }
+  aiName.set(sel, { ai: r.title, prev });
+  if (document.querySelector(sel)) await typeIn(sel, r.title); else if (slug) u(slug)[box.dataset.field] = r.title;
+  spinning.delete(sel); typing.delete(sel); drawSparks();
+  const now = document.querySelector(sel); if (now) fieldErr(now, nameErr(now));
+  return r.title;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-spark]"); if (b) { e.preventDefault(); sparkClick(b.parentElement.querySelector("input")); } });
+// Typing in a name box by hand drops its AI mark (drawSparks sees it no longer matches).
+document.addEventListener("input", (e) => { if (e.target.matches?.(NAME_BOXES) && !typing.has(nameBoxSel(e.target)) && aiName.has(nameBoxSel(e.target))) drawSparks(); });
 const saveNew = () => { try { sessionStorage.setItem(NEW_KEY, JSON.stringify({ title: $("#title").value, prompt: $("#prompt").value, model: $("#newModel").value, label: newLabel })); } catch {} };
 let newDraft = {}; try { newDraft = JSON.parse(sessionStorage.getItem(NEW_KEY)) || {}; } catch {}
 $("#prompt").after($("#newAtts")); // between the box and its hints
@@ -3685,7 +3840,7 @@ async function openNew(label) {
   if (label != null) newLabel = label;
   const keep = $("#newModel").value || newDraft.model || "";
   drawNewLabels(); dlgMsg("#addMsg", "");
-  openModal($("#newDlg")); $("#title").focus();
+  drawSpark(); openModal($("#newDlg")); (autoName ? $("#prompt") : $("#title")).focus();
   await loadDefaults();
   $("#newModel").innerHTML = modelOptions(keep, true);
 }
@@ -3699,25 +3854,34 @@ document.addEventListener("keydown", (e) => {
 // Closes at once; the server's work happens behind it. If it says no, it reopens with what you'd typed and why.
 async function addFeature(plan) {
   const typed = $("#newLabels [data-newlabel]")?.value.replace(/\s+/g, " ").trim(); // typed in the + box but Enter never pressed: still meant
-  const title = $("#title").value.trim(), prompt = $("#prompt").value.trim(), model = $("#newModel").value, label = typed || newLabel;
+  let title = $("#title").value.trim(); const prompt = $("#prompt").value.trim(), model = $("#newModel").value, label = typed || newLabel;
   // What ▾ chose. Only Start agent uses it; Add to backlog never schedules, only remembers it for the card's Start agent.
   const v = plan ? "now" : whenBody(whenOf("new"));
   if (typeof v === "string" && v !== "now") { dlgMsg("#addMsg", v, "bad"); return; } // a day or time missing or past
   const schedule = v === "now" ? null : v;
   // Said on the box itself, not in the red box under the form.
-  const bad = [fieldErr($("#title"), title ? nameErr($("#title")) : "Needs a name."),
+  // Auto naming: an empty name is fine if there's a description to name it from.
+  const auto = autoName && !title;
+  const bad = [fieldErr($("#title"), title ? nameErr($("#title")) : auto ? "" : "Needs a name."),
     fieldErr($("#prompt"), prompt ? "" : "Give the agent a description of what you want it to do.")];
   if (bad.some(Boolean)) { dlgMsg("#addMsg", ""); (bad[0] ? $("#title") : $("#prompt")).focus(); return; }
   const keep = { title: $("#title").value, prompt: $("#prompt").value }, files = newFiles.map((a) => a.file), keepFiles = newFiles;
   closeModal($("#newDlg")); newFiles = []; showNewAtts();
-  $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {};
+  $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {}; aiName.delete("#title"); drawSparks();
   try { sessionStorage.removeItem(NEW_KEY); } catch {}
-  const r = await api("/api/features", { title, prompt, plan, model, label, schedule, when: plan ? whenOf("new") : null, files }).catch(() => ({ msg: "Couldn't reach Cannu, or it sent back something unexpected." }));
+  // Auto naming: the popup has already closed; it's named here, then made (or started) once the name is back.
+  let r = {};
+  if (auto) {
+    r = await api("/api/name", { prompt, model: nameModel }).catch(() => ({ msg: "Couldn't reach Cannu to name it." }));
+    if (r.title) { title = keep.title = r.title; r = {}; } else r.onTitle = true; // couldn't name it: said on the name box
+  }
+  if (!r.msg) r = await api("/api/features", { title, prompt, plan, model, label, schedule, when: plan ? whenOf("new") : null, files }).catch(() => ({ msg: "Couldn't reach Cannu, or it sent back something unexpected." }));
   if (r.msg) {
+    if (!title) title = "the new task";
     if ($("#title").value || $("#prompt").value) return boardSay(`Couldn't create “${title}”: ${r.msg}`); // already typing the next one
     $("#title").value = keep.title; $("#prompt").value = keep.prompt; newDraft = { model }; newLabel = label; newFiles = keepFiles; showNewAtts(); saveNew();
     await openNew();
-    if (/already has that name/.test(r.msg)) fieldErr($("#title"), r.msg); else dlgMsg("#addMsg", r.msg, "bad"); // the name was taken since you typed it
+    if (r.onTitle || /already has that name/.test(r.msg)) fieldErr($("#title"), r.msg); else dlgMsg("#addMsg", r.msg, "bad"); // the name was taken since you typed it, or it couldn't be named
     return;
   }
   whenSel.delete("new"); drawNewStart(); // kept for a retry; the next feature starts now unless told otherwise
@@ -3878,10 +4042,20 @@ makeSeg($("#themeSeg"), () => theme, (v) => {
   if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
 });
 const placeThemeSeg = segs[segs.length - 1];
+// Task names: auto naming (New task) and the model the ✦ uses, Haiku unless changed.
+let autoName = store.get("autoName", false), nameModel = store.get("nameModel", "claude-haiku-5-5");
+makeSeg($("#autoNameSeg"), () => (autoName ? "on" : "off"), (v) => { autoName = v === "on"; store.set("autoName", autoName); drawSpark(); });
+const placeAutoNameSeg = segs[segs.length - 1];
+$("#nameModel").onchange = (e) => { nameModel = e.target.value; store.set("nameModel", nameModel); };
+function fillNameModel() {
+  const opts = Object.entries(MODELS).filter(([id]) => id);
+  $("#nameModel").innerHTML = (opts.length ? opts : [["claude-haiku-5-5", "Haiku 5.5"]]).map(([id, n]) => `<option value="${id}" ${id === nameModel ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
 // Delete's "Don't ask again" ticks skipDeleteAsk; this puts the question back.
 $("#askDelete").onchange = (e) => store.set("skipDeleteAsk", !e.target.checked);
 function showGeneral() {
-  showMode(); placeThemeSeg();
+  showMode(); placeThemeSeg(); placeAutoNameSeg();
+  fillNameModel(); if (!Object.keys(MODELS).length) loadDefaults().then(fillNameModel, () => {});
   $("#askDelete").checked = !store.get("skipDeleteAsk", false);
 }
 // Restart backend: server.js starts again from disk (it checks the code parses
