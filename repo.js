@@ -1018,7 +1018,7 @@ let blurbs = (() => { try { return JSON.parse(fs.readFileSync(BLURBS, "utf8")); 
 let summarising = false;
 const LONG = 160;
 function blurb(prompt) {
-  const text = String(prompt || "").split("\n").filter((l) => !/[\\/]attachments[\\/][a-z0-9-]+[\\/]\d+-/.test(l.trim())).join("\n").trim();
+  const text = bareDesc(prompt);
   if (text.length <= LONG) return text;
   const key = crypto.createHash("sha1").update(text).digest("hex").slice(0, 16);
   if (blurbs[key]) return blurbs[key];
@@ -1036,6 +1036,22 @@ function blurb(prompt) {
       }).finally(() => { summarising = false; });
   }
   return text.slice(0, LONG) + "…";
+}
+
+// The sparkle in a task's name box: a short name from its description, on
+// the model picked in Settings → General (Haiku unless changed). Told the
+// other tasks' names so it doesn't pick one that's taken.
+function bareDesc(prompt) { return String(prompt || "").split("\n").filter((l) => !/[\\/]attachments[\\/][a-z0-9-]+[\\/]\d+-/.test(l.trim())).join("\n").trim(); }
+async function nameTask(prompt, model, self) {
+  const text = bareDesc(prompt);
+  if (!text) return { msg: "Write a description first, then it can be named from it." };
+  if (fullLimit()) return { msg: "The usage limit is full, so it can't be named now. Type a name instead." };
+  const taken = loadFeatures().filter((f) => f.slug !== self).map((f) => f.title).slice(-200);
+  const { code, out } = await run("claude", ["-p", "--model", model && model in MODELS ? model : "claude-haiku-5-5", "--output-format", "json"], { cwd: os.tmpdir(), timeout: 60e3,
+    input: `Name this task for a card on a kanban board of coding tasks. Reply with the name only: 2 to 6 words, sentence case, plain words, no quotes, no trailing full stop, no preamble.${taken.length ? `\n\nIt must differ from these existing names:\n${taken.join("\n")}` : ""}\n\nTask description:\n${text.slice(0, 6000)}` });
+  let t = ""; try { const j = JSON.parse(out.slice(out.indexOf("{"))); if (!j.is_error) t = String(j.result || ""); } catch {}
+  t = t.split("\n").map((l) => l.trim()).find(Boolean)?.replace(/^["'`*]+|["'`*.]+$/g, "").trim().slice(0, 80) || "";
+  return code === 0 && t ? { title: t } : { msg: "Couldn't come up with a name. Try again, or type one." };
 }
 
 async function buildOverview() {
@@ -1192,6 +1208,11 @@ const server = http.createServer(async (req, res) => {
         saveDefaults(await body(req));
       }
       return send(res, 200, { values: defaults(), builtIn: BUILT_IN, rules: RULES.map((x) => x.say), models: MODELS, claudeDefault: claudeDefault(), plugins: userPlugins(), ponytailLevel: ponytailLevel() });
+    }
+    if (req.method === "POST" && url.pathname === "/api/name") {
+      const b = await body(req);
+      const r = await nameTask(b.prompt, b.model, b.self);
+      return send(res, r.msg ? 400 : 200, r);
     }
     // A file pasted or dropped into New task, held until the task exists.
     if (req.method === "POST" && url.pathname === "/api/attach") {

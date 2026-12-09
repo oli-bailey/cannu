@@ -288,6 +288,12 @@
   .inwrap { position:relative; } .inwrap input { width:100%; box-sizing:border-box; padding-right:40px; }
   .inbtn { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:28px; height:28px; padding:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:6px; background:transparent; color:var(--mute); } .inbtn:hover, .inbtn:focus-visible { color:var(--fg); background:var(--line); outline:none; }
   .compose:has(.stopbtn) textarea { padding-right:40px; }
+  /* ✦ in a task's name box. .on: auto naming is on (Settings → General), so it's shown pressed. .busy: naming now. */
+  .spark svg { fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+  .spark.on { color:var(--fg); background:color-mix(in srgb, var(--fg) 16%, transparent); } .spark.on:hover, .spark.on:focus-visible { background:color-mix(in srgb, var(--fg) 24%, transparent); }
+  .spark.busy { color:var(--fg); cursor:progress; } .spark.busy svg { animation:sparkle 1s ease-in-out infinite; }
+  @keyframes sparkle { 50% { transform:scale(.72) rotate(20deg); opacity:.55; } }
+  @media (prefers-reduced-motion: reduce) { .spark.busy svg { animation:none; opacity:.55; } }
   .bubble .who { font-size:11px; opacity:.65; margin-top:4px; }
   /* Message box: its own rounded box with Send on its right. It grows upwards as you type. */
   .chat { overflow:hidden; } .chat .hint { position:relative; z-index:2; }
@@ -1133,6 +1139,11 @@
       <h3 class="sethead">Appearance</h3>
       <div class="setrow"><div><b>Theme</b><div class="hint">System follows your device's light or dark setting.</div></div>
         <div class="seg text" id="themeSeg"><span class="thumb"></span><button data-val="system">System</button><button data-val="light">Light</button><button data-val="dark">Dark</button></div></div>
+      <h3 class="sethead">Task names</h3>
+      <div class="setrow"><div><b>Name new tasks automatically</b><div class="hint">New task opens on the description, and an empty name is filled in from it when you add it to the backlog or start it.</div></div>
+        <div class="seg text" id="autoNameSeg"><span class="thumb"></span><button data-val="off">Off</button><button data-val="on">On</button></div></div>
+      <div class="setrow" style="margin-top:12px"><div><b>Naming model</b><div class="hint">The model the ✦ in a name box uses.</div></div>
+        <select id="nameModel" aria-label="Naming model"></select></div>
       <h3 class="sethead">Notifications</h3>
       <div class="hint">A browser notification when a task finishes a turn or needs you.</div>
       <div class="pvmodes nmodes" id="notify">
@@ -1955,12 +1966,14 @@ function drafted(s, r) {
   return "\n\nI've filled in a message asking the agent to fix it. Check it and press Send.";
 }
 
+// The ✦ in the name box names the task from its description (nameFrom).
+const SPARK_BTN = `<button type="button" class="inbtn spark" data-spark title="Name it from the description" aria-label="Name it from the description"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M9.5 6.5Q10.4 13.6 17 14.5Q10.4 15.4 9.5 22.5Q8.6 15.4 2 14.5Q8.6 13.6 9.5 6.5Z"/><path d="M18.5 2.5v7M15 6h7"/></svg></button>`;
 // The same name and description boxes in New task, a planned task and Reopen.
 // The name and description boxes: one form for New task, a planned task and
 // Reopen, so their wording can't drift apart. `at(k)` hooks each box up: ids
 // in New task, data-fields on a card. The model picker sits top right in each.
 function taskForm(at, { title = "", prompt = "", self = "", pick = 'data-pickfile="desc"' } = {}) {
-  return `<input type="text" ${at("title")} placeholder="Task name" value="${esc(title)}">
+  return `<div class="inwrap"><input type="text" ${at("title")} placeholder="Task name" value="${esc(title)}">${SPARK_BTN}</div>
     <textarea ${at("prompt")} data-mention${self ? ` data-self="${self}"` : ""} placeholder="What needs doing?">${esc(bareText(prompt))}</textarea>
     <div class="atts" data-pics data-paths="${esc(pathsOf(prompt).join("\n"))}">${descPics(prompt, true)}</div>
     ${mentionHint(prompt, self)}<div class="hint">${attachHint(pick)}</div>`;
@@ -2927,6 +2940,7 @@ function renderPop() {
     if (/^[er]prompt$/.test(el.dataset.field)) { el.nextElementSibling.dataset.paths = pathsOf(el.value).join("\n"); el.value = bareText(el.value); showPics(el); }
   }
   for (const [k, m] of Object.entries(s.ferr || {})) { const el = m && top.querySelector(`[data-field="${k}"]`); if (el) fieldErr(el, m); }
+  keepSpin(); // a name box still being named keeps its ✦ turning
   const ta = top.querySelector(".compose textarea");
   if (ta) fitCompose(ta, true);
   const plan = top.querySelector('[data-field="eprompt"]');
@@ -3639,6 +3653,34 @@ async function loadDefaults() { const r = await api("/api/defaults"); setModels(
 const NEW_KEY = "newFeature";
 let newLabel = "";
 $("#newForm").innerHTML = taskForm((k) => ({ title: 'id="title"', prompt: 'id="prompt" class="tall"' })[k], { pick: 'id="newPick"' });
+// New task's ✦ is shown pressed while auto naming is on, with a tip saying so.
+const SPARK_TIP = "Name it from the description", SPARK_AUTO = "Auto naming is on: if the name is empty, it's named from the description when you add it to the backlog or start it. Click to name it now.";
+function drawSpark() { const b = $("#newForm [data-spark]"); b.classList.toggle("on", autoName); b.title = autoName ? SPARK_AUTO : SPARK_TIP; b.setAttribute("aria-label", b.title); }
+// The description box that goes with a name box: New task's, or the same card form's.
+const descFor = (box) => box.id === "title" ? $("#prompt") : box.closest("[data-slug]")?.querySelector(`[data-field="${box.dataset.field[0]}prompt"]`);
+const nameBoxSel = (box) => box.id ? "#" + box.id : `[data-slug="${box.closest("[data-slug]").dataset.slug}"] [data-field="${box.dataset.field}"]`;
+// Boxes naming now, so a card redrawn mid-wait keeps its ✦ turning.
+const spinning = new Set();
+const sparkOf = (sel) => document.querySelector(sel)?.parentElement.querySelector("[data-spark]");
+const keepSpin = () => { for (const sel of spinning) sparkOf(sel)?.classList.add("busy"); };
+// Names it from its description. No description: says so on that box and never calls the model.
+// Gives back the name, or "" (the reason is shown on a box). A redraw while it waits is fine:
+// the boxes are found again by selector afterwards.
+async function nameFrom(box) {
+  const desc = descFor(box), sel = nameBoxSel(box);
+  if (spinning.has(sel)) return "";
+  if (!desc?.value.trim()) { if (desc) { fieldErr(desc, "Write a description first, then ✦ can name the task from it."); desc.focus(); } return ""; }
+  const slug = box.closest("[data-slug]")?.dataset.slug;
+  spinning.add(sel); keepSpin();
+  const r = await api("/api/name", { prompt: desc.value, model: nameModel, self: box.dataset.field === "etitle" ? slug : "" }).catch(() => ({ msg: "Couldn't reach Cannu." }));
+  spinning.delete(sel); sparkOf(sel)?.classList.remove("busy");
+  const now = document.querySelector(sel);
+  if (r.msg) { if (now) fieldErr(now, r.msg); return ""; }
+  if (now) { now.value = r.title; now.dispatchEvent(new Event("input", { bubbles: true })); fieldErr(now, nameErr(now)); }
+  else if (slug) u(slug)[box.dataset.field] = r.title;
+  return r.title;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-spark]"); if (b) { e.preventDefault(); nameFrom(b.parentElement.querySelector("input")); } });
 const saveNew = () => { try { sessionStorage.setItem(NEW_KEY, JSON.stringify({ title: $("#title").value, prompt: $("#prompt").value, model: $("#newModel").value, label: newLabel })); } catch {} };
 let newDraft = {}; try { newDraft = JSON.parse(sessionStorage.getItem(NEW_KEY)) || {}; } catch {}
 $("#prompt").after($("#newAtts")); // between the box and its hints
@@ -3679,7 +3721,7 @@ async function openNew(label) {
   if (label != null) newLabel = label;
   const keep = $("#newModel").value || newDraft.model || "";
   drawNewLabels(); dlgMsg("#addMsg", "");
-  openModal($("#newDlg")); $("#title").focus();
+  drawSpark(); openModal($("#newDlg")); (autoName ? $("#prompt") : $("#title")).focus();
   await loadDefaults();
   $("#newModel").innerHTML = modelOptions(keep, true);
 }
@@ -3693,15 +3735,26 @@ document.addEventListener("keydown", (e) => {
 // Closes at once; the server's work happens behind it. If it says no, it reopens with what you'd typed and why.
 async function addFeature(plan) {
   const typed = $("#newLabels [data-newlabel]")?.value.replace(/\s+/g, " ").trim(); // typed in the + box but Enter never pressed: still meant
-  const title = $("#title").value.trim(), prompt = $("#prompt").value.trim(), model = $("#newModel").value, label = typed || newLabel;
+  let title = $("#title").value.trim(); const prompt = $("#prompt").value.trim(), model = $("#newModel").value, label = typed || newLabel;
   // What ▾ chose. Only Start agent uses it; Add to backlog never schedules, only remembers it for the card's Start agent.
   const v = plan ? "now" : whenBody(whenOf("new"));
   if (typeof v === "string" && v !== "now") { dlgMsg("#addMsg", v, "bad"); return; } // a day or time missing or past
   const schedule = v === "now" ? null : v;
   // Said on the box itself, not in the red box under the form.
-  const bad = [fieldErr($("#title"), title ? nameErr($("#title")) : "Needs a name."),
+  // Auto naming: an empty name is fine if there's a description to name it from.
+  const auto = autoName && !title;
+  const bad = [fieldErr($("#title"), title ? nameErr($("#title")) : auto ? "" : "Needs a name."),
     fieldErr($("#prompt"), prompt ? "" : "Give the agent a description of what you want it to do.")];
   if (bad.some(Boolean)) { dlgMsg("#addMsg", ""); (bad[0] ? $("#title") : $("#prompt")).focus(); return; }
+  // Named in the popup, so you see the name go in, then it carries on. Closed meanwhile: it stops there.
+  if (auto) {
+    const btns = [...document.querySelectorAll("#newStart button")]; btns.forEach((x) => (x.disabled = true));
+    title = await nameFrom($("#title"));
+    btns.forEach((x) => (x.disabled = false));
+    if (!$("#newDlg").open) return;
+    if (!title) return $("#title").focus();
+    if ($("#title").classList.contains("bad")) return $("#title").focus(); // named the same as another task
+  }
   const keep = { title: $("#title").value, prompt: $("#prompt").value }, files = newFiles.map((a) => a.file), keepFiles = newFiles;
   closeModal($("#newDlg")); newFiles = []; showNewAtts();
   $("#title").value = ""; $("#prompt").value = ""; $("#newModel").value = ""; newLabel = ""; newDraft = {};
@@ -3872,10 +3925,20 @@ makeSeg($("#themeSeg"), () => theme, (v) => {
   if (v === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
 });
 const placeThemeSeg = segs[segs.length - 1];
+// Task names: auto naming (New task) and the model the ✦ uses, Haiku unless changed.
+let autoName = store.get("autoName", false), nameModel = store.get("nameModel", "claude-haiku-5-5");
+makeSeg($("#autoNameSeg"), () => (autoName ? "on" : "off"), (v) => { autoName = v === "on"; store.set("autoName", autoName); drawSpark(); });
+const placeAutoNameSeg = segs[segs.length - 1];
+$("#nameModel").onchange = (e) => { nameModel = e.target.value; store.set("nameModel", nameModel); };
+function fillNameModel() {
+  const opts = Object.entries(MODELS).filter(([id]) => id);
+  $("#nameModel").innerHTML = (opts.length ? opts : [["claude-haiku-5-5", "Haiku 5.5"]]).map(([id, n]) => `<option value="${id}" ${id === nameModel ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
 // Delete's "Don't ask again" ticks skipDeleteAsk; this puts the question back.
 $("#askDelete").onchange = (e) => store.set("skipDeleteAsk", !e.target.checked);
 function showGeneral() {
-  showMode(); placeThemeSeg();
+  showMode(); placeThemeSeg(); placeAutoNameSeg();
+  fillNameModel(); if (!Object.keys(MODELS).length) loadDefaults().then(fillNameModel, () => {});
   $("#askDelete").checked = !store.get("skipDeleteAsk", false);
 }
 // Restart backend: server.js starts again from disk (it checks the code parses
