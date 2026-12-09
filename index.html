@@ -3733,14 +3733,12 @@ async function typeIn(sel, text) {
 }
 // Typed over by hand while it's animating: ignored, so the two don't fight.
 document.addEventListener("beforeinput", (e) => { if (e.target.matches?.(NAME_BOXES) && typing.has(nameBoxSel(e.target))) e.preventDefault(); });
-// Clicked: an AI-made name goes back to what was there before; otherwise it's named from the description.
+// Clicked: an AI-made name snaps straight back to what was there before (no typing); otherwise it's named from the description.
 async function sparkClick(box) {
   const sel = nameBoxSel(box), m = aiName.get(sel);
   if (spinning.has(sel) || typing.has(sel)) return;
   if (m && box.value === m.ai) {
-    typing.add(sel); aiName.delete(sel); drawSparks();
-    await backspace(sel); await typeIn(sel, m.prev);
-    typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, nameErr(now));
+    aiName.delete(sel); setBox(sel, m.prev); drawSparks(); fieldErr(box, nameErr(box));
     return;
   }
   return nameFrom(box);
