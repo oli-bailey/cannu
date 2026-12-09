@@ -3726,11 +3726,11 @@ async function nameFrom(box) {
     api("/api/name", { prompt: desc.value, model: nameModel, self: box.dataset.field === "etitle" ? slug : "" }).catch(() => ({ msg: "Couldn't reach Cannu." })),
     backspace(sel),
   ]);
-  spinning.delete(sel); drawSparks();
-  if (r.msg) { setBox(sel, prev); typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, r.msg); return ""; }
+  // Both animations (✦ twinkling, ball round the border) keep going until the name is typed in.
+  if (r.msg) { setBox(sel, prev); spinning.delete(sel); typing.delete(sel); drawSparks(); const now = document.querySelector(sel); if (now) fieldErr(now, r.msg); return ""; }
   aiName.set(sel, { ai: r.title, prev });
   if (document.querySelector(sel)) await typeIn(sel, r.title); else if (slug) u(slug)[box.dataset.field] = r.title;
-  typing.delete(sel); drawSparks();
+  spinning.delete(sel); typing.delete(sel); drawSparks();
   const now = document.querySelector(sel); if (now) fieldErr(now, nameErr(now));
   return r.title;
 }
