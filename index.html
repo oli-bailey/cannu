@@ -3675,9 +3675,9 @@ function drawSparks() {
     const box = b.parentElement.querySelector("input"), sel = nameBoxSel(box), m = aiName.get(sel);
     if (m && box.value !== m.ai && !typing.has(sel)) aiName.delete(sel); // edited by hand since: no longer the AI's
     const ai = aiName.has(sel), auto = autoName && box.id === "title", busy = spinning.has(sel);
-    b.classList.toggle("on", ai || auto); b.classList.toggle("busy", busy); b.parentElement.classList.toggle("naming", busy);
+    b.classList.toggle("on", ai || auto); b.classList.toggle("busy", busy); b.parentElement.classList.toggle("naming", busy && NAME_CHASE);
     const svg = b.parentElement.querySelector(".nameborder");
-    if (busy && !svg) { b.parentElement.insertAdjacentHTML("beforeend", NAME_BORDER); namingBorder(); } else if (!busy) svg?.remove();
+    if (busy && NAME_CHASE && !svg) { b.parentElement.insertAdjacentHTML("beforeend", NAME_BORDER); namingBorder(); } else if (!busy) svg?.remove();
     b.title = busy ? "Naming it…" : ai ? (aiName.get(sel).prev.trim() ? "AI-made name. Click to put back the name you had." : "AI-made name. Click to clear it.") : auto ? SPARK_AUTO : SPARK_TIP;
     b.setAttribute("aria-label", b.title);
   }
@@ -3689,6 +3689,8 @@ const drawSpark = drawSparks;
 // over LEN px, worked out every frame from the outline itself (outlineAt), so it's smooth and
 // bends round the corners. One loop moves every one on screen, found again each frame so a
 // redrawn card carries on. It stops when there are none left.
+// Off for now (Oli, 2026-12-09): the ✦ still twinkles, but the box gets no border animation. true turns it back on.
+const NAME_CHASE = false;
 const BASE = 2, PEAK = 6, LEN = 170, BULGES = 2, SPEED = 640; // px, px, px, count, average px a second
 // Eases in and out: twice a lap it slows to 45% of SPEED and speeds up to 155% between, never stopping.
 const EASE = 0.55, eased = (phase) => phase - EASE * Math.sin(4 * Math.PI * phase) / (4 * Math.PI);
