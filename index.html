@@ -487,6 +487,16 @@
   /* A setting on one line: its name and hint on the left, the control on the right. */
   .setrow { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
   .setrow b { font-weight:600; font-size:13.5px; } .setrow .hint { margin:2px 0 0; }
+  /* Keyboard shortcuts: each key in the same outlined box as search's /. The one waiting for a key is outlined in black. */
+  #keyList { display:grid; gap:12px; margin:12px 0; }
+  .keybtn { display:inline-flex; align-items:center; min-width:92px; justify-content:center; }
+  .keybtn kbd, .repomenu kbd.num { display:inline-block; padding:0 4px; min-width:14px; border:1px solid currentColor; border-radius:4px; font:12px/15px ui-monospace, monospace; text-align:center; }
+  .keybtn.rec { border-color:var(--fg); box-shadow:0 0 0 1px var(--fg); }
+  .keybtn.off, .keybtn.rec { color:var(--mute); }
+  #keyMsg.bad { color:var(--bad); }
+  /* Opened with its shortcut, the repo menu numbers its repos; pressing one switches. */
+  .repomenu kbd.num { flex:none; margin-left:auto; color:var(--mute); }
+  .repomenu small + kbd.num { margin-left:8px; }
   #themeSeg button { opacity:1; } #themeSeg button:not(.on):hover { background:var(--bg); }
   #setDlg pre { white-space:pre-wrap; font-size:12px; margin:6px 0 0; padding:8px 10px; background:var(--bg); border-radius:7px; }
   .field .row { gap:8px; }
@@ -1160,6 +1170,10 @@
       </div>
       <div class="pvtest"><button id="notifyTest">Send a test</button><span class="hint" id="notifyPerm"></span></div>
       <div class="msg bad" id="notifyMsg" hidden></div>
+      <h3 class="sethead">Keyboard shortcuts</h3>
+      <div class="hint">One key each, for when you're not typing in a box. Click one, then press the key you want: Esc keeps the old one, Backspace turns it off.</div>
+      <div id="keyList"></div>
+      <div class="pvtest"><button id="keysReset">Reset to defaults</button><span class="hint" id="keyMsg"></span></div>
       <h3 class="sethead">Confirmations</h3>
       <label class="switch"><input type="checkbox" id="askDelete">Ask before deleting a task</label>
       <div class="hint" style="margin-top:-4px">Turned off by "Don't ask again" on Delete. Deleted tasks can be restored from Deleted either way.</div>
@@ -3096,12 +3110,11 @@ host.addEventListener("keydown", (e) => {
 }
 $("#chips").addEventListener("click", (e) => { const b = e.target.closest("[data-filter]"); if (!b) return; filter = b.dataset.filter; store.set("filter", filter); render(all); });
 $("#search").addEventListener("input", () => render(all));
-// "/" jumps to search, Esc clears it, Up/Down move the ring over matches, Enter opens the ringed task.
+// Search's key (with the other shortcuts, "/" unless changed) jumps to it. Esc clears it, Up/Down move the ring over matches, Enter opens the ringed task.
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || document.querySelector("dialog[open]")) return;
   const s = $("#search"), inSearch = e.target === s;
-  if (e.key === "/" && !e.target.closest?.("input, textarea, select, [contenteditable]")) { e.preventDefault(); s.focus(); s.select(); }
-  else if (e.key === "Escape" && s.value && (inSearch || !e.target.closest?.("input, textarea, select, [contenteditable]"))) { s.value = ""; s.blur(); render(all); }
+  if (e.key === "Escape" && s.value && (inSearch || !e.target.closest?.("input, textarea, select, [contenteditable]"))) { s.value = ""; s.blur(); render(all); }
   else if (inSearch && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); markRing(e.key === "ArrowDown" ? 1 : -1); }
   else if (inSearch && e.key === "Enter" && ring) { e.preventDefault(); openPop(ring); }
 });
@@ -3845,12 +3858,89 @@ async function openNew(label) {
   $("#newModel").innerHTML = modelOptions(keep, true);
 }
 $("#newOpen").onclick = () => openNew();
-// "n" opens New task, unless you're typing, a popup is open, or there's no repo yet.
+// ---------- keyboard shortcuts ----------
+// One key each, changed in Settings → General and kept in this browser. They
+// do nothing while you're typing in a box or a popup is open.
+const HOTKEYS = [
+  { id: "search", name: "Search", key: "/", hint: "Jumps to the search box." },
+  { id: "new", name: "New task", key: "n" },
+  { id: "repo", name: "Switch repo", key: "r", hint: "Opens the repo menu with a number by each repo. Press the number to switch." },
+  { id: "settings", name: "Settings", key: "s" },
+];
+const HOTKEY_DEFAULTS = () => Object.fromEntries(HOTKEYS.map((h) => [h.id, h.key]));
+// A key that's off is "". Letters are kept lower case and match with or without Shift.
+let hotkeys = { ...HOTKEY_DEFAULTS(), ...store.get("hotkeys", {}) };
+const keyNorm = (k) => (/^[a-z]$/i.test(k) ? k.toLowerCase() : k);
+const keyShow = (k) => (/^[a-z]$/.test(k) ? k.toUpperCase() : k);
+const keyTitle = (t, id) => (hotkeys[id] ? `${t} [${keyShow(hotkeys[id])}]` : t);
+// The tooltips and search's placeholder show the current keys.
+function showHotkeys() {
+  $("#search").title = keyTitle("Search", "search");
+  $(".searchbox .ghost").innerHTML = hotkeys.search ? `Type <kbd>${esc(keyShow(hotkeys.search))}</kbd> to search` : "Search";
+  $("#newOpen").title = keyTitle("Add task", "new");
+  $("#repoBtn").title = keyTitle("Switch repo", "repo");
+  $("#settingsOpen").title = keyTitle("Previews, agent defaults and notifications", "settings");
+}
+showHotkeys();
+// Opened by its key, the repo menu numbers the first nine repos (repoNums is read
+// as it fills); pressed again, it closes.
+let repoNums = false;
+function openRepoKeys() {
+  if (!$("#repoMenu").hidden) return repoMenu(false);
+  if (!$("#repoBtn").offsetParent) moreMenu("topMore", true); // phones: it's inside the ⋯ menu
+  repoNums = true; repoMenu(true); repoNums = false;
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "n" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-  if (e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]") || !REPOS.length) return;
-  e.preventDefault(); openNew();
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.isComposing) return;
+  if (e.target.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+  // A number while the numbered repo menu is open picks that repo.
+  if (/^[1-9]$/.test(e.key) && !$("#repoMenu").hidden && $("#repoMenu kbd.num")) {
+    e.preventDefault(); $("#repoMenu").querySelectorAll("[data-repo]")[e.key - 1]?.click(); return;
+  }
+  const id = HOTKEYS.find((h) => hotkeys[h.id] && hotkeys[h.id] === keyNorm(e.key))?.id; if (!id) return;
+  if (id === "new" && !REPOS.length) return;
+  e.preventDefault();
+  if (id === "search") { const s = $("#search"); s.focus(); s.select(); }
+  else if (id === "new") openNew();
+  else if (id === "repo") openRepoKeys();
+  else if (id === "settings") openSettings();
 });
+// Settings: click a key, then press the new one. Esc leaves it as it was and
+// Backspace turns it off. A key another shortcut has is refused.
+let keyRec = null;
+function keyMsg(text = "", cls = "") { $("#keyMsg").textContent = text; $("#keyMsg").className = "hint " + cls; }
+// The rows are drawn once; after that only the buttons' insides change, so the
+// one waiting for a key keeps focus.
+function drawHotkeys() {
+  if (!$("#keyList").children.length) $("#keyList").innerHTML = HOTKEYS.map((h) => `<div class="setrow"><div><b>${h.name}</b>${h.hint ? `<div class="hint">${h.hint}</div>` : ""}</div><button class="keybtn" data-hotkey="${h.id}"></button></div>`).join("");
+  for (const h of HOTKEYS) {
+    const b = $(`[data-hotkey="${h.id}"]`), k = hotkeys[h.id], rec = keyRec === h.id;
+    b.innerHTML = rec ? "Press a key" : k ? `<kbd>${esc(keyShow(k))}</kbd>` : "Off";
+    b.classList.toggle("rec", rec); b.classList.toggle("off", !k && !rec);
+    b.setAttribute("aria-label", `${h.name}: ${rec ? "press a key" : k ? keyShow(k) : "off"}`);
+  }
+}
+function saveHotkeys() { store.set("hotkeys", hotkeys); showHotkeys(); drawHotkeys(); }
+$("#keyList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-hotkey]"); if (!b) return;
+  keyRec = keyRec === b.dataset.hotkey ? null : b.dataset.hotkey; keyMsg(); drawHotkeys(); b.focus();
+});
+$("#keyList").addEventListener("keydown", (e) => {
+  if (!keyRec || !e.target.matches("[data-hotkey]")) return;
+  if (["Shift", "Control", "Alt", "Meta", "CapsLock", "Tab"].includes(e.key)) return; // Tab still moves on
+  e.preventDefault(); e.stopPropagation(); // Esc here doesn't close Settings
+  const id = keyRec;
+  if (e.key === "Escape") { keyRec = null; keyMsg(); return drawHotkeys(); }
+  if (e.key === "Backspace" || e.key === "Delete") { keyRec = null; hotkeys[id] = ""; keyMsg(); return saveHotkeys(); }
+  const k = keyNorm(e.key);
+  // + and [ ] would confuse the tooltips' [key] note.
+  if (e.ctrlKey || e.metaKey || e.altKey || k.length !== 1 || /[\s+[\]]/.test(k)) return keyMsg("Pick a single letter, number or symbol.", "bad");
+  const other = HOTKEYS.find((h) => h.id !== id && hotkeys[h.id] === k);
+  if (other) return keyMsg(`${keyShow(k)} is already ${other.name}.`, "bad");
+  keyRec = null; hotkeys[id] = k; keyMsg(); saveHotkeys();
+}, true);
+$("#keyList").addEventListener("focusout", (e) => { if (keyRec && !$("#keyList").contains(e.relatedTarget)) { keyRec = null; drawHotkeys(); } });
+$("#keysReset").onclick = () => { keyRec = null; keyMsg(); hotkeys = HOTKEY_DEFAULTS(); saveHotkeys(); };
 // Closes at once; the server's work happens behind it. If it says no, it reopens with what you'd typed and why.
 async function addFeature(plan) {
   const typed = $("#newLabels [data-newlabel]")?.value.replace(/\s+/g, " ").trim(); // typed in the + box but Enter never pressed: still meant
@@ -4057,6 +4147,7 @@ function showGeneral() {
   showMode(); placeThemeSeg(); placeAutoNameSeg();
   fillNameModel(); if (!Object.keys(MODELS).length) loadDefaults().then(fillNameModel, () => {});
   $("#askDelete").checked = !store.get("skipDeleteAsk", false);
+  keyRec = null; keyMsg(); drawHotkeys();
 }
 // Restart backend: server.js starts again from disk (it checks the code parses
 // first). Busy agents are named and need a second yes. Then this waits for the
@@ -4309,7 +4400,7 @@ function pickRepo(name) {
 // The dropdown: every repo (a tick on the shown one), then Add repo.
 const BIN = `<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM5 9h14l-1 11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg>`;
-const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small></button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
+const repoMenu = dropdown($("#repoPick"), () => REPOS.map((r, i) => `<div class="ritem"><button data-repo="${esc(r.name)}">${r.name === CUR ? TICK : `<span class="tick"></span>`}${esc(r.name)}<small>${esc(r.dir)}</small>${repoNums && i < 9 ? `<kbd class="num">${i + 1}</kbd>` : ""}</button><button class="trash" data-rmrepo="${esc(r.name)}" aria-label="Remove ${esc(r.name)} from Cannu">${BIN}</button></div>`).join("")
     + `<hr><button data-addrepo><span class="tick">+</span>Add repo</button>`);
 $("#welcomeAdd").onclick = openAddRepo;
 $("#repoMenu").addEventListener("click", (e) => {
