@@ -784,7 +784,8 @@
   .narrow { display:none; }
   /* The ⋯ and view menus: phones only. Elsewhere the wrappers vanish from the layout, and order sets the
      header's order: usage rings, Settings, repo, New task. */
-  button.morebtn { display:none; } /* button. so it beats button.sq */
+  button.morebtn, button.amorebtn { display:none; } /* button. so it beats button.sq */
+  .aleft { display:contents; }
   .more, .morerow { display:contents; }
   #settingsOpen { order:1; display:inline-flex; align-items:center; gap:6px; }
   #settingsOpen svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
@@ -798,8 +799,13 @@
     .wide { display:none; } .narrow { display:inline; }
     main { padding:24px 10px 40px; } /* 24px, not 12: with Safari's bars tucked away its blurred top edge covers the top of the logo */
     #top, .filters, #board { padding:0; }
-    #top { margin-bottom:16px !important; gap:6px; position:relative; flex-wrap:nowrap; }
-    #top > .grow { min-width:0; }
+    #top { margin-bottom:16px !important; gap:6px; position:relative; flex-wrap:wrap; }
+    /* The totals line runs the header's full width under the logo and buttons, not just the logo's column.
+       It stays one line and scrolls sideways if it still doesn't fit. */
+    #top > .grow { display:contents; }
+    #top .brand { flex:1 1 0; min-width:0; }
+    #totals { order:9; flex:1 1 100%; min-width:0; margin-top:8px !important; white-space:nowrap; overflow-x:auto; scrollbar-width:none; }
+    #totals::-webkit-scrollbar { display:none; }
     #top > :not(.grow, .more) { margin-top:2px; } /* level with the logo, even when the totals line sits under it */
     #newOpen { padding:6px 10px; }
     .brand { gap:10px; } .brand img { width:36px; height:36px; }
@@ -881,6 +887,23 @@
     #popActs, #popActs > .actions { display:contents; }
     #popActs .actions > .grow { display:none; }
     #popActs .actions > :last-child { margin-left:0; } /* Close's margin does the pushing; two would leave Delete mid-row */
+    /* A button row's ⋯ menu (actions()): a card of full-width buttons that opens upwards over the popup's chat. */
+    .actions, #popFoot { position:relative; }
+    #popFoot.row { gap:6px; } #popFoot > button, #popFoot .actions > button { padding:6px 10px; } /* so Close, ⋯, Changes and Check and merge fit one line at 360px */
+    button.amorebtn { padding:6px 8px; }
+    button.amorebtn { display:inline-flex; align-items:center; justify-content:center; flex:none; }
+    .amorebtn svg { flex:none; width:16px; height:16px; fill:currentColor; }
+    .amorebtn[aria-expanded="true"] { border-color:var(--mute); }
+    .aleft { display:none; position:absolute; z-index:30; bottom:calc(100% + 6px); min-width:180px; padding:8px; flex-direction:column; gap:6px;
+      background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.16);
+      opacity:0; transform:translateY(4px) scale(.97); transform-origin:bottom left;
+      transition:opacity .18s ease, transform .22s cubic-bezier(.16,1,.3,1), display .18s allow-discrete; }
+    .aleft.open { display:flex; opacity:1; transform:none; }
+    @starting-style { .aleft.open { opacity:0; transform:translateY(4px) scale(.97); } }
+    @media (prefers-reduced-motion: reduce) { .aleft { transition:none; } }
+    .aleft > button, .aleft > .split { width:100%; margin:0 !important; }
+    .aleft > button { justify-content:flex-start; text-align:left; }
+    .aleft > .split { display:flex; } .aleft > .split > :first-child { flex:1; text-align:left; }
     .card > .row:first-child { display:grid; grid-template-columns:minmax(0,1fr) repeat(5, auto); align-items:start; gap:0; }
     .card > .row:first-child > .grow { display:contents; }
     .card > .row:first-child > .grow > * { grid-column:1 / -1; }
@@ -913,7 +936,7 @@
     small.keys { display:none !important; }
     * { -webkit-tap-highlight-color:transparent; } /* no grey flash on tap: buttons show their own states */
     /* Small icon buttons get a finger-sized tap area around them, without moving anything. */
-    .tbell, .coladd, .colmenu summary, #searchClear { position:relative; }
+    .tbell, .coladd, .colmenu summary { position:relative; } /* not #searchClear: it's absolute already, and relative dropped it under the search box */
     .tbell::after, .coladd::after, .colmenu summary::after, #searchClear::after { content:""; position:absolute; inset:-9px; }
   }
   /* No hover: tapping the usage rings opens their 5H and 7D lines instead. */
@@ -950,6 +973,22 @@
   .dsum b, .dfiles b, .dcount b { font-weight:600; } .da { color:var(--daddfg); } .dd { color:var(--ddelfg); }
   .dwrap { flex:1; min-height:0; display:grid; grid-template-columns:minmax(200px, 280px) 1fr; }
   @media (max-width:900px) { .dwrap { grid-template-columns:1fr; } .dfiles, #diffSeg { display:none; } }
+  /* Phones: the code gets the width. The popup nearly fills the screen, the files sit close to its edges,
+     one line-number column instead of two (drawFile), smaller gutters, and no +/− bar in a file's header. */
+  @media (max-width:640px) {
+    dialog.modal#diffDlg { width:calc(100vw - 16px); }
+    #diffDlg .panel { height:calc(100dvh - 16px); }
+    #diffDlg header { padding:12px 14px 10px; gap:10px; }
+    .dmain { padding:8px 8px 32px; gap:8px; }
+    .dhead { top:-8px; gap:6px; padding:7px 8px; }
+    .dhead .dbar { display:none; }
+    table.dt { font-size:11.5px; line-height:18px; }
+    .dt col.n { width:38px; }
+    .dt td.n { padding:0 6px 0 0; }
+    .dt td.c { padding:0 6px 0 16px; }
+    .dt td.c::before { left:5px; }
+    .dt tr.hunk td { padding:2px 8px; }
+  }
   .dfiles { overflow:auto; border-right:1px solid var(--line); padding:8px; font-size:13px; }
   .dfiles a { display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:6px; color:var(--fg); text-decoration:none; }
   .dfiles a:hover { background:var(--bg); }
@@ -962,8 +1001,8 @@
   .dhead { position:sticky; top:-12px; z-index:2; display:flex; align-items:center; gap:8px; padding:7px 10px; background:var(--card); border-bottom:1px solid var(--line); border-radius:8px 8px 0 0; font-size:13px; cursor:pointer; user-select:none; }
   .dfile.shut .dhead { border-bottom:0; border-radius:8px; }
   .dhead .chev { width:14px; color:var(--mute); transition:transform .15s; } .dfile.shut .chev { transform:rotate(-90deg); }
-  .dhead .p { font:12.5px ui-monospace, monospace; overflow-wrap:anywhere; } .dhead .p i { font-style:normal; color:var(--mute); }
-  .dhead .grow { flex:1; }
+  .dhead .p { flex:1 1 auto; min-width:0; font:12.5px ui-monospace, monospace; overflow-wrap:anywhere; } /* the path gets the room, not the spacer, or a narrow window squeezed it to a letter a line */ .dhead .p i { font-style:normal; color:var(--mute); }
+  .dhead .grow { flex:1; min-width:0; } /* not .grow's 200px, which squeezed the path on a phone */
   .dtag { font-size:11px; padding:0 6px; border-radius:10px; border:1px solid var(--line); color:var(--mute); white-space:nowrap; }
   .wipdot { flex:none; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--you); vertical-align:1px; }
   .dtag.wip { color:var(--you); border-color:color-mix(in srgb, var(--you) 40%, transparent); }
@@ -1894,7 +1933,25 @@ function toggleBell(slug) {
 // A merged task with changes since: Delete throws them away and it's merged again.
 const DISCARD_TIP = "Throw away the changes made since it was merged. It stays merged";
 const DROP_TIP = "Move this task to &quot;deleted&quot; and don't check or merge it. Restore brings it back";
-const actions = (left, right) => `<div class="row actions">${left}<span class="grow" style="min-width:0"></span>${right}</div>`;
+// On phones, a row with buttons on both sides folds the left ones (Preview, Open session, Delete) into a
+// ⋯ menu, so Close and the main buttons stay on one line. Elsewhere the ⋯ is hidden and .aleft vanishes from the layout.
+const AMORE = `<button class="sq amorebtn" data-amore aria-haspopup="true" aria-expanded="false" aria-label="More actions" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>`;
+const actions = (left, right) => {
+  const fold = right && (left.match(/data-act=/g) || []).length > 1;
+  return `<div class="row actions">${fold ? `${AMORE}<span class="aleft" role="menu">${left}</span>` : left}<span class="grow" style="min-width:0"></span>${right}</div>`;
+};
+function amenu(b, open) {
+  for (const m of document.querySelectorAll(".aleft.open")) if (m !== b?.nextElementSibling) { m.classList.remove("open"); m.previousElementSibling.setAttribute("aria-expanded", false); }
+  if (!b) return;
+  const m = b.nextElementSibling;
+  m.classList.toggle("open", open); b.setAttribute("aria-expanded", open);
+  // Above the ⋯, its left edge under the button's, pulled in if it would run off the row's right end.
+  if (open) m.style.left = Math.max(0, Math.min(b.offsetLeft, m.offsetParent.clientWidth - m.offsetWidth)) + "px";
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-amore]");
+  amenu(b, b && b.getAttribute("aria-expanded") !== "true"); // a tap anywhere else, an item included, closes it
+});
 
 // Files waiting to go with the next message: a thumbnail for an image, the
 // name for anything else, each with an ✕ to take it off.
@@ -3436,19 +3493,20 @@ function drawFile(el) {
     return;
   }
   const lang = langOf(x.path), split = diffMode === "split" && innerWidth > 900; // narrower is too tight to sit side by side
+  const one = !split && innerWidth <= 640; // a phone: one line-number column, the new number or else the old, so the code gets the width
   // A cell's code: syntax-coloured html, and [start, end] of the changed words if any.
   const cell = (cls, html, w) => `<td class="c ${cls}"${w ? ` data-w="${w}"` : ""}>${html}</td>`;
   const num = (cls, n) => `<td class="n ${cls}">${n || ""}</td>`;
   const rows = [];
   for (const h of x.hunks) {
     const first = h.lines[0];
-    rows.push(`<tr class="hunk"><td colspan="${split ? 4 : 3}">@@ −${first[1] || first[2]} +${first[2] || first[1]} @@ ${esc(h.ctx)}</td></tr>`);
+    rows.push(`<tr class="hunk"><td colspan="${split ? 4 : one ? 2 : 3}">@@ −${first[1] || first[2]} +${first[2] || first[1]} @@ ${esc(h.ctx)}</td></tr>`);
     const html = hunkHtml(h, lang), runs = changeRuns(h), words = [];
     for (const rs of runs) for (const [d, a, same] of rs) if (same) [words[d], words[a]] = same;
     if (!split) {
       h.lines.forEach((l, i) => {
         const k = l[0] === "+" ? "add" : l[0] === "-" ? "del" : "";
-        rows.push(`<tr>${num(k, l[1])}${num(k, l[2])}${cell(k, html[i], words[i])}</tr>`);
+        rows.push(`<tr>${one ? num(k, l[2] || l[1]) : num(k, l[1]) + num(k, l[2])}${cell(k, html[i], words[i])}</tr>`);
       });
       continue;
     }
@@ -3462,7 +3520,7 @@ function drawFile(el) {
       }
     }
   }
-  body.innerHTML = `<table class="dt ${split ? "split" : "unified"}">${split ? '<col class="n"><col><col class="n"><col>' : '<col class="n"><col class="n"><col>'}${rows.join("")}</table>`;
+  body.innerHTML = `<table class="dt ${split ? "split" : "unified"}">${split ? '<col class="n"><col><col class="n"><col>' : one ? '<col class="n"><col>' : '<col class="n"><col class="n"><col>'}${rows.join("")}</table>`;
   markWords(body);
 }
 const LANG_ALIAS = { mjs: "javascript", cjs: "javascript", jsx: "javascript", tsx: "typescript", htm: "xml", html: "xml", svg: "xml", vbs: "vbnet", jsonl: "json", yml: "yaml", md: "markdown" };
