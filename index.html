@@ -933,7 +933,7 @@
   }
   /* Touch screens: no keyboard-shortcut hints. (Text boxes keep their size: the viewport script up top stops iOS zooming in on them.) */
   @media (pointer:coarse) {
-    small.keys { display:none !important; }
+    small.keys, .searchbox .ghost { display:none !important; } /* the ghost is "Type / to search" */
     * { -webkit-tap-highlight-color:transparent; } /* no grey flash on tap: buttons show their own states */
     /* Small icon buttons get a finger-sized tap area around them, without moving anything. */
     .tbell, .coladd, .colmenu summary { position:relative; } /* not #searchClear: it's absolute already, and relative dropped it under the search box */
@@ -4530,12 +4530,13 @@ function stashTitles() {
 new MutationObserver(stashTitles).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["title"] });
 stashTitles();
 function hideTip() { clearTimeout(tipTimer); tipEl = null; tip.classList.remove("on"); if (tip.matches(":popover-open")) tip.hidePopover(); }
+const COARSE = matchMedia("(pointer:coarse)"); // touch screens: tips leave out the keyboard shortcut
 function showTip(el) {
   if (!el.isConnected) return; // re-rendered away; the copy under the pointer takes over on the next move
   if (!el.dataset.tip) return hideTip();
   const [text, keys] = tipParts(el.dataset.tip);
   tip.textContent = text;
-  for (const k of keys) tip.append(Object.assign(document.createElement("kbd"), { textContent: k }));
+  if (!COARSE.matches) for (const k of keys) tip.append(Object.assign(document.createElement("kbd"), { textContent: k }));
   tip.classList.toggle("long", text.length > 90); // a long error reads better left-aligned
   if (!tip.matches(":popover-open")) tip.showPopover();
   const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 12;
