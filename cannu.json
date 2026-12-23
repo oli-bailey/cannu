@@ -1,7 +1,7 @@
 {
   "commitNotes": false,
   "app": "node scripts/preview.js",
-  "check": "node --check server.js && node --check repo.js && node --check lib.js && node --check hook.js && node --check launch.js && node --check previews.js && node scripts/preview-check.js && node scripts/rules-check.js",
+  "check": "node --check server.js && node --check repo.js && node --check lib.js && node --check hook.js && node --check launch.js && node --check previews.js && node scripts/preview-check.js && node scripts/rules-check.js && node scripts/turn-check.js",
   "agent": {
     "autoContinue": false
   }

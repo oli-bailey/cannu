@@ -90,7 +90,9 @@ function browseDir() {
     ? ["powershell", "-NoProfile", "-STA", "-EncodedCommand", Buffer.from(WIN_PICK, "utf16le").toString("base64")]
     : process.platform === "darwin" ? ["osascript", "-e", "POSIX path of (choose folder)"]
     : ["zenity", "--file-selection", "--directory"];
-  try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true, timeout: 300000 }).trim().replace(/(.)\/$/, "$1"); } catch { return ""; }
+  try { return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true, timeout: 300000 }).trim().replace(/(.)\/$/, "$1"); }
+  // No picker here (Docker, a server). Any other failure is a cancel.
+  catch (e) { if (e.code === "ENOENT") throw new Error("There's no folder picker on the machine Cannu runs on. Type the folder's path."); return ""; }
 }
 const gitIn = (dir, ...args) => { try { return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim(); } catch { return ""; } };
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
@@ -107,13 +109,17 @@ function inspect(dir) {
   const has = (f) => fs.existsSync(path.join(dir, f));
   const own = readJson(path.join(dir, "cannu.json"));
   // Cannu commits on its main branch and puts worktrees next to it, which a live container built from this folder wouldn't want.
-  const warn = ["compose.yml", "compose.yaml", "docker-compose.yml", "docker-compose.yaml", "Dockerfile"].some(has) ? "This folder has a compose file or Dockerfile, so a live container may build from it. Cannu creates worktrees next to it and commits on its main branch." : "";
+  const live = ["compose.yml", "compose.yaml", "docker-compose.yml", "docker-compose.yaml", "Dockerfile"].some(has) ? "This folder has a compose file or Dockerfile, so a live container may build from it. Cannu creates worktrees next to it and commits on its main branch." : "";
+  // Worktrees only get committed files. An empty new repo is fine: there's nothing to miss.
+  const bare = !gitIn(dir, "rev-parse", "--verify", "-q", "HEAD") && gitIn(dir, "status", "--porcelain") ? "This repo has no commits yet, and tasks only get committed files. Commit your files before starting a task." : "";
+  const warn = [bare, live].filter(Boolean).join(" ");
   const base = { warn, name: plainName(path.basename(dir)) || "repo", dir, listed: repos.some((r) => same(r.dir, dir)), hasConfig: !!own };
   if (own) return { ok: true, ...base, config: own };
-  const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lockb") ? "bun" : "npm";
+  const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : has("bun.lock") || has("bun.lockb") ? "bun" : "npm";
   const runner = has("mise.toml") ? "mise exec -- " : "";
   const scripts = readJson(path.join(dir, "package.json"))?.scripts || {};
-  const install = !has("package.json") ? "" : { pnpm: "pnpm install --frozen-lockfile", yarn: "yarn install --frozen-lockfile", bun: "bun install", npm: has("package-lock.json") ? "npm ci" : "npm install" }[pm];
+  // With no lockfile, npm install would write one: an untracked file that then blocks Check and merge.
+  const install = !has("package.json") ? "" : { pnpm: "pnpm install --frozen-lockfile", yarn: "yarn install --frozen-lockfile", bun: "bun install", npm: has("package-lock.json") ? "npm ci" : "npm install --no-package-lock" }[pm];
   const run = (s) => `${runner}${pm} run ${s}`;
   return { ok: true, ...base, config: {
     main: gitIn(dir, "symbolic-ref", "--short", "HEAD") || "main",
@@ -332,7 +338,7 @@ const handler = async (req, res) => {
   if (url.pathname === "/api/preview") return json(res, previewInfo());
   if (url.pathname === "/api/restart" && req.method === "GET") return json(res, { boot: BOOT });
   if (url.pathname === "/api/restart" && req.method === "POST") return json(res, await restart(!!(await readBody(req)).force));
-  if (url.pathname === "/api/repos/browse" && req.method === "POST") return json(res, { dir: browseDir() });
+  if (url.pathname === "/api/repos/browse" && req.method === "POST") { try { return json(res, { dir: browseDir() }); } catch (e) { return json(res, { msg: e.message }); } }
   if (url.pathname === "/api/repos/found") return json(res, found());
   if (url.pathname === "/api/repos/inspect") return json(res, inspect(url.searchParams.get("dir")));
   if (url.pathname === "/api/repos/remove" && req.method === "POST") return json(res, await removeRepo((await readBody(req)).name));

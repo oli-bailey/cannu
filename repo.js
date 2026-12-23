@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import os from "node:os";
 import { spawn, execFile, execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { CLAUDE_SETTINGS, META, APP, WORKTREES, STATE, FEATURES_DIR, REPO_FILE, MAIN, NOTES, COMMIT_NOTES, notesDir, repo, repoRaw, BUILT_IN, MODELS, defaults, fill, MD_KEYS, config, loadFeatures, saveRuntime, featureMd, readState, writeState, stamp, claudeBaseArgs, liveStatus, killTree, AUTO, resumeText, FEEDBACK, ATTACH, forget, watchUsage, fullLimit, refreshUsage, planUsage, callKey, ruleFor, RULES, snapshot, endTurn, parseDiff, previewEnv, crossSite } from "./lib.js";
+import { CLAUDE_SETTINGS, META, APP, WORKTREES, STATE, FEATURES_DIR, REPO_FILE, MAIN, NOTES, COMMIT_NOTES, notesDir, repo, repoRaw, BUILT_IN, MODELS, defaults, fill, MD_KEYS, config, loadFeatures, saveRuntime, featureMd, readState, writeState, stamp, claudeBaseArgs, liveStatus, killTree, AUTO, resumeText, FEEDBACK, ATTACH, forget, watchUsage, fullLimit, refreshUsage, planUsage, callKey, ruleFor, RULES, LIMIT_HIT, snapshot, endTurn, parseDiff, previewEnv, crossSite } from "./lib.js";
 watchUsage();
 
 const WIN = process.platform === "win32";
@@ -770,7 +770,9 @@ function readyToShip(f) {
   const pf = `${NOTES}/${f.slug}/prompts.md`;
   if (tryGit(f.dir, "status", "--porcelain", "--", pf).out) { git(f.dir, "add", pf); git(f.dir, "commit", "-q", "-m", `${f.title}: record prompts`); }
   if (tryGit(f.dir, "status", "--porcelain").out) return { msg: "The task has uncommitted changes.", draft: defaults().commitText };
-  if (git(APP, "rev-list", "--count", `${MAIN}..${f.branch}`) === "0") return { msg: `Nothing to ship: the branch has no commits ${MAIN} doesn't have.` };
+  // The prompts commit above isn't work to ship. A merged task's still goes in, so main has everything said.
+  const work = f.merged ? [] : ["--", ".", `:(exclude)${pf}`];
+  if (git(APP, "rev-list", "--count", `${MAIN}..${f.branch}`, ...work) === "0") return { msg: `Nothing to ship: the branch has no commits ${MAIN} doesn't have.` };
   return null;
 }
 
