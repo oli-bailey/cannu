@@ -46,7 +46,7 @@ change any of it in the UI.
 Log in to Claude Code on the host first; the container uses that login.
 
 ```
-curl -O https://raw.githubusercontent.com/oli-bailey/cannu/main/compose.yml
+curl -O https://raw.githubusercontent.com/oli-bailey/cannu/main/docker-compose.yml
 docker compose up -d        # then open http://localhost:4000
 ```
 

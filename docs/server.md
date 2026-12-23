@@ -2,7 +2,7 @@
 
 ## Docker
 
-[`compose.yml`](../compose.yml) runs the published image,
+[`docker-compose.yml`](../docker-compose.yml) runs the published image,
 `ghcr.io/oli-bailey/cannu` (amd64 and arm64). In a clone,
 `docker compose up -d --build` builds it from the Dockerfile instead.
 
@@ -10,7 +10,7 @@
   the container uses the host's Claude Code login, keeps Cannu's config and
   state in `~/.cannu` like an npm install does, and can add any repo under
   your home.
-- Set `user` in `compose.yml` to your own user and group ID (`id -u`,
+- Set `user` in `docker-compose.yml` to your own user and group ID (`id -u`,
   `id -g`) if they aren't 1000.
 - The image has node, git and Claude Code only. A repo whose setup or app
   needs more (python, a compiler) needs an image built `FROM` this one.
