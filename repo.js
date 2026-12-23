@@ -505,7 +505,7 @@ function chat(f) {
   const s = st.sending;
   const landed = s && c.messages.some((m) => m.who !== "agent" && Date.parse(m.at) >= Date.parse(s.at));
   const sending = s && !landed ? [{ who: s.text.startsWith(AUTO) ? "dashboard" : "me", text: s.text, sending: true }] : [];
-  const queued = (st.queue || []).map((q) => ({ who: "me", text: q, queued: true }));
+  const queued = (st.queue || []).map((q) => ({ who: q.startsWith(AUTO) ? "dashboard" : "me", text: q, queued: true }));
   // Each Stop, placed before the first message that came after it.
   const msgs = [...c.messages];
   for (const at of st.stops || []) {
