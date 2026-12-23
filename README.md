@@ -5,7 +5,7 @@
 Run Claude Code agents in parallel on any git repo, each with its own running
 copy of your app, from one board in your browser.
 
-![Cannu dashboard](docs/images/dashboard.jpg)
+![Cannu demo: start a task, preview its copy of the app, merge it, then schedule another before the weekly limit resets](docs/images/demo.webp)
 
 - **Every task runs its own app.** Each task gets its own branch, worktree,
   port, data folder and Claude Code session. Preview the copies side by side.
