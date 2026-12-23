@@ -491,6 +491,8 @@
   #keyList { display:grid; gap:12px; margin:12px 0; }
   .keybtn { display:inline-flex; align-items:center; min-width:92px; justify-content:center; }
   .keybtn kbd, .repomenu kbd.num { display:inline-block; padding:0 4px; min-width:14px; border:1px solid currentColor; border-radius:4px; font:12px/15px ui-monospace, monospace; text-align:center; }
+  /* Inside a button the key is a filled chip, not a second outline. */
+  .keybtn kbd { border-color:transparent; background:var(--line); padding:1px 6px; }
   .keybtn.rec { border-color:var(--fg); box-shadow:0 0 0 1px var(--fg); }
   .keybtn.off, .keybtn.rec { color:var(--mute); }
   #keyMsg.bad { color:var(--bad); }
