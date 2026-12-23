@@ -453,6 +453,7 @@
   .setpage h3.sethead:first-child { margin-top:0; padding-top:0; border-top:0; }
   .setmain { display:flex; flex-direction:column; min-width:0; min-height:0; }
   .setpage { display:flex; flex-direction:column; flex:1; min-height:0; }
+  .keyset { display:contents; } /* just a handle, so touch screens can hide Keyboard shortcuts */
   .setpage[hidden], .setdlg footer [hidden] { display:none; }
   .setpage .body { flex:1; align-content:start; }
   /* Notifications: the Previews rows, with each mode's bell standing in for the radio circle. */
@@ -946,7 +947,7 @@
   }
   /* Touch screens: no keyboard-shortcut hints. (Text boxes keep their size: the viewport script up top stops iOS zooming in on them.) */
   @media (pointer:coarse) {
-    small.keys, .searchbox .ghost { display:none !important; } /* the ghost is "Type / to search" */
+    small.keys, .searchbox .ghost, .keyset { display:none !important; } /* the ghost is "Type / to search"; .keyset is Settings' Keyboard shortcuts */
     * { -webkit-tap-highlight-color:transparent; } /* no grey flash on tap: buttons show their own states */
     /* Small icon buttons get a finger-sized tap area around them, without moving anything. */
     .tbell, .coladd, .colmenu summary { position:relative; } /* not #searchClear: it's absolute already, and relative dropped it under the search box */
@@ -1212,10 +1213,12 @@
       </div>
       <div class="pvtest"><button id="notifyTest">Send a test</button><span class="hint" id="notifyPerm"></span></div>
       <div class="msg bad" id="notifyMsg" hidden></div>
+      <div class="keyset">
       <h3 class="sethead">Keyboard shortcuts</h3>
       <div class="hint">One key each, for when you're not typing in a box. Click one, then press the key you want: Esc keeps the old one, Backspace turns it off.</div>
       <div id="keyList"></div>
       <div class="pvtest"><button id="keysReset">Reset to defaults</button><span class="hint" id="keyMsg"></span></div>
+      </div>
       <h3 class="sethead">Confirmations</h3>
       <label class="switch"><input type="checkbox" id="askDelete">Ask before deleting a task</label>
       <div class="hint" style="margin-top:-4px">Turned off by "Don't ask again" on Delete. Deleted tasks can be restored from Deleted either way.</div>
@@ -4142,11 +4145,11 @@ function showSetPage(page) {
   fillSub(page);
 }
 // The open page's headings, listed under its name in the side menu. Hidden ones
-// (Previews' Addresses in Ports mode) are left out; a page with one or none gets no list.
+// (Previews' Addresses in Ports mode, Keyboard shortcuts on touch screens) are left out; a page with one or none gets no list.
 const setBody = (page) => $(`#setDlg section[data-page="${page}"] .body`);
 function fillSub(page) {
   const sub = $(`#setNav [data-sub="${page}"] > div`), body = setBody(page); if (!sub || !body) return;
-  const heads = [...body.querySelectorAll("h3.sethead")].filter((h) => !h.hidden);
+  const heads = [...body.querySelectorAll("h3.sethead")].filter((h) => !h.hidden && !(COARSE.matches && h.closest(".keyset"))); // touch screens hide Keyboard shortcuts
   sub.innerHTML = heads.length > 1 ? heads.map((h, i) => `<a data-head="${i}">${esc(h.textContent)}</a>`).join("") : "";
   if (sub._heads?.length !== heads.length) sub._picked = undefined; // the list changed, so the old pick may point elsewhere
   sub._heads = heads;
