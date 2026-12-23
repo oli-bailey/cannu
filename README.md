@@ -44,6 +44,8 @@ change any of it in the UI.
 ### In Docker on a server
 
 Log in to Claude Code on the host first; the container uses that login.
+If `id -u` doesn't print 1000, set `user` in `docker-compose.yml` to your own user
+and group ID before starting it.
 
 ```
 curl -O https://raw.githubusercontent.com/oli-bailey/cannu/main/docker-compose.yml
